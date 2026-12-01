@@ -59,7 +59,7 @@ sich C und C++ im Wesentlichen wie Java.
 
 Es gibt in C++ den Typ `bool` mit den Werten `true` und `false`. Zusätzlich werden
 Integerwerte im boolschen Kontext (etwa in einer `if`-Abfrage) ausgewertet, wobei
-der Wert 0 einem `false` entspricht und alle anderen Integer-Werte einem `true`.
+der Wert 0 einem `false` entspricht und alle anderen Integerwerte einem `true`.
 (Dies steht etwas im Widerspruch zu den Werten, die in der `main`-Funktion per
 `return` zurückgeliefert werden: Hier bedeutet 0 in der Regel, dass alles OK war.)
 

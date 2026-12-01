@@ -83,7 +83,7 @@ hinzu.
 
 :::: notes
 Die Grundidee in Lispy ist: Wir fügen einfach zwei weitere Alternativen für die
-`eform`-Regel mit neuen Operatoren hinzu. Semantisch bleiben wir bei Integer-Werten
+`eform`-Regel mit neuen Operatoren hinzu. Semantisch bleiben wir bei Integerwerten
 und mehrstelligen Operationen.
 
 ::: important

@@ -292,7 +292,7 @@ Mit `Int` ist ein Integer-Datentyp gemeint, d.h. wir könnten das in Java entwed
 als `int` oder als `Integer` schreiben.
 
 Wir werden später Listen benötigen. Diese werden mit `[]` ausgedrückt, d.h. `[Int]`
-würde eine Liste mit Integer-Werten bedeuten.
+würde eine Liste mit Integerwerten bedeuten.
 :::
 ::::
 

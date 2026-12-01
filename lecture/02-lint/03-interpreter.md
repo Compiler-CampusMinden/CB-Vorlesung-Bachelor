@@ -46,8 +46,8 @@ Vorlesung \[[YT](https://youtu.be/aFEBQbNgTXs)\],
 ::: notes
 Der nächste Schritt: Aus dem AST wollen wir konkrete Ergebnisse berechnen. Dazu
 definieren wir eine Funktion wie `eval()`, die einen `Expr`-Knoten nimmt und einen
-Wert zurückgibt. Bei L-Int sind das Integer-Werte, aber wir wollen die Architektur
-so wählen, dass wir später problemlos weitere Typen hinzufügen können. Daher
+Wert zurückgibt. Bei L-Int sind das Integerwerte, aber wir wollen die Architektur so
+wählen, dass wir später problemlos weitere Typen hinzufügen können. Daher
 abstrahieren wir Werte ebenfalls in einer kleinen Hierarchie.
 :::
 
@@ -122,7 +122,7 @@ Trennung hilft uns später auch bei Typprüfung und Fehlerbehandlung.
     -   Pro Knotentyp die passende Operation ausführen:
         -   Literal (Integer): Als Integer-Wert zurückgeben
         -   Ausdruck (Addition, Subtraktion): linke und rechte Seite zu
-            Integer-Werten evaluieren, die Operation ausführen, Ergebnis als
+            Integerwerten evaluieren, die Operation ausführen, Ergebnis als
             Integer-Wert zurückgeben
 
 ::: notes
