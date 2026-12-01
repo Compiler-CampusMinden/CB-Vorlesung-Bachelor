@@ -471,11 +471,11 @@ protected Value defaultFor(Type t) {
 
 Als Typ kann in L-Var nur ein `int` vorkommen, mehr erlaubt die Grammatik nicht.
 Später werden wir noch weitere Typen ergänzen und in einem weiteren AST-Pass vor dem
-Interpreter prüfen - das ist der sogenannte "Type Checker". Für den Interpreter
+Interpreter prüfen - das ist der sogenannte "Typechecker". Für den Interpreter
 spielt der Typ an sich aber keine weitere Rolle - wir werten die
 Initialisierungsexpression aus oder nutzen alternativ einen typabhängigen
 Defaultwert, und der dabei entstehende Wert passt zum Typ der Variablen,
-anderenfalls hätte der Type-Checker einen Fehler gemeldet.
+anderenfalls hätte der Typechecker einen Fehler gemeldet.
 
 ::: tip
 Die Entscheidung für einen Wert als Defaultwert ist eine wichtige Entscheidung für

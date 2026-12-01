@@ -128,7 +128,7 @@ Das folgende Muster wird uns in L-If, L-Fun, L-Class usw. begleiten:
     -   erster AST-Pass, baut Symboltabellen auf
     -   neue Prüfungen, neue Scopes (z.B. Funktions-Scopes, Klassen-Scopes)
     -   zusätzliche Einträge in `SemaInfo` (z.B. Funktions-Typen, Klasseninfos)
-4.  **Type-Checker**:
+4.  **Typechecker**:
     -   weiterer AST-Pass
     -   Prüfung der Typen, statische vs. dynamische Polymorphie, ...
 5.  **Interpreter**:

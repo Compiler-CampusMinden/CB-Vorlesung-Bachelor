@@ -650,7 +650,7 @@ laufen würden, wäre das ein Fehler - das wäre ein unbehandeltes Statement aus
 späteren Sprachstufe!
 
 Der Nameresolver baut die Scope-Strukturen und damit die Symboltabellen während der
-AST-Traversierung auf und wieder ab. Wir werden später in L-If einen Type-Checker
+AST-Traversierung auf und wieder ab. Wir werden später in L-If einen Typechecker
 hinzufügen, der als zweiter Pass nach dem Nameresolver noch einmal über den AST
 läuft und die Typen prüft. Hier brauchen wir für jedes Statement erneut den Scope
 bzw. die Symboltabelle, die für dieses Statement relevant ist. Damit wir die
@@ -733,7 +733,7 @@ eine unbehandelte Expression aus einer späteren Sprachstufe!
 Wir haben im `NameResolverLvar` einige auf `public` gestellte Felder gesehen:
 `Scope scope`, `Map<Stmt, Scope> symbols` und `Map<Expr, Resolution> decls`. Hier
 werden bei der Traversierung des AST im Nameresolver Daten gesammelt, die in
-späteren AST-Passes (Type-Checker, Interpreter) relevant sind.
+späteren AST-Passes (Typechecker, Interpreter) relevant sind.
 
 Wir werden in späteren Sprachstufen noch weitere Daten sammeln, beispielsweise
 Typ-Informationen oder Informationen für die statische Namensauflösung.
