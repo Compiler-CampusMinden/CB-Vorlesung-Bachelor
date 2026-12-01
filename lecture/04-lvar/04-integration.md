@@ -6,12 +6,12 @@ title: "L-Var: Integration & Pipeline-Gesamtbild"
 ::: tldr
 In L-Var fügen wir zu Lispy Variablen und Blöcke mit eigenen Scopes hinzu. Ein
 L-Var-Programm durchläuft eine feste Pipeline: Quelltext $\to$ Lexer/Parser (ANTLR)
-$\to$ Parse-Tree $\to$ AST-Builder $\to$ AST $\to$ Name-Resolver $\to$ Interpreter.
+$\to$ Parse-Tree $\to$ AST-Builder $\to$ AST $\to$ Nameresolver $\to$ Interpreter.
 
 Der AST-Builder für L-Var (`LispyAstBuilderLvar`) erweitert den AST-Builder aus
 L-Expr und übersetzt den Parse-Tree in unsere abstrakte Syntax (AST).
 
-Der Name-Resolver (`NameResolverLvar`) läuft als erster Pass über den AST, verwaltet
+Der Nameresolver (`NameResolverLvar`) läuft als erster Pass über den AST, verwaltet
 Scopes, prüft die Gültigkeit von Namen und trägt in den Sidetable `SemaInfo` unter
 anderem die Symboltabellen als auch die Tiefeninformationen ein.
 
@@ -46,7 +46,7 @@ Vorlesung \[[YT](https://youtu.be/BNTR3xAkt2w)\],
     -   Parse-Tree $\to$ AST: `LispyAstBuilderLvar`
         -   `class LispyAstBuilderLvar extends LispyAstBuilderLexpr`
         -   Visitor-Pattern
-3.  **Name-Resolver**:
+3.  **Nameresolver**:
     -   `Scope`: **statische** Sicht (Namen $\to$ Deklarationen = Symboltabelle)
     -   AST $\to$ `SemaInfo` (Sidetable), gefüllt mit:
         -   `Map<Stmt, Scope> symbols`: Statement $\to$ Scope (Symboltabellen)
@@ -124,7 +124,7 @@ Das folgende Muster wird uns in L-If, L-Fun, L-Class usw. begleiten:
 
 1.  **Konkrete Syntax** erweitern (ANTLR)
 2.  **Abstrakte Syntax** erweitern (AST, AST-Builder)
-3.  **Name-Resolver**:
+3.  **Nameresolver**:
     -   erster AST-Pass, baut Symboltabellen auf
     -   neue Prüfungen, neue Scopes (z.B. Funktions-Scopes, Klassen-Scopes)
     -   zusätzliche Einträge in `SemaInfo` (z.B. Funktions-Typen, Klasseninfos)

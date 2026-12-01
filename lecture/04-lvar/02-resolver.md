@@ -1,6 +1,6 @@
 ---
 author: Carsten Gips (HSBI)
-title: "L-Var: Scopes, Name-Resolver und Symboltabellen"
+title: "L-Var: Scopes, Nameresolver und Symboltabellen"
 ---
 
 ::: tldr
@@ -423,10 +423,10 @@ durchführen!
 :::
 :::::::::::
 
-# Name-Resolver - lexikalische Auflösung von Namen
+# Nameresolver - lexikalische Auflösung von Namen
 
 ::: notes
-## Aufgaben vom Name-Resolver
+## Aufgaben vom Nameresolver
 
 Wir wollen mit dem `NameResolverLvar` prüfen, ob alle Namen (in L-Var nur Variablen)
 korrekt verwendet wurden.
@@ -463,7 +463,7 @@ public class NameResolverLvar {
 ::::: notes
 ## Hilfsvariablen / Felder
 
-Der Name-Resolver braucht eine Hilfsvariable `Scope scope`, um sich bei der
+Der Nameresolver braucht eine Hilfsvariable `Scope scope`, um sich bei der
 Traversierung den aktuellen Scope zu merken. Beim Start initialisieren wir diesen
 einmal, d.h. initial ist `scope` der globale Scope.
 
@@ -507,7 +507,7 @@ sicherheitshalber nutzen wir hier aber auch eine `IdentityHashMap` ...
 Wir bauen bei der Traversierung des AST die Symboltabellenstruktur auf. Jeder lokale
 Scope kennt seinen Elternscope, d.h. die Verzeigerung geht im Baum von unten nach
 oben. Sobald wir einen lokalen Scope nach oben verlassen, würden wir deshalb nicht
-mehr auf diesen Scope zugreifen können. Das ist im Name-Resolver nicht weiter
+mehr auf diesen Scope zugreifen können. Das ist im Nameresolver nicht weiter
 relevant, aber wir werden später noch weitere Passes über den AST aufbauen, die den
 Zugriff auf den korrekten Scope bzw. die in einem Scope geltende Symboltabelle
 benötigen. Damit wir dann die Symboltabellenstruktur nicht erneut aufbauen müssen,
@@ -538,10 +538,10 @@ auf, sondern nur als Teile von Statements. Beim Besuchen der Statements müssen 
 entsprechend jeweils auch das Auflösen per `resolve(expr)` anstoßen (s.u.).
 :::::
 
-# Name-Resolver - Traversierung für Statements (Ausschnitt)
+# Nameresolver - Traversierung für Statements (Ausschnitt)
 
 ::: notes
-Der Name-Resolver iteriert in der Einstiegsmethode über alle übergebenen Statements
+Der Nameresolver iteriert in der Einstiegsmethode über alle übergebenen Statements
 und ruft für jedes Statement `resolve(stmt)` auf.
 
 Nun müssen wir unterscheiden, um welchen `Stmt`-Knoten im AST es sich jeweils
@@ -588,7 +588,7 @@ Ein `VarDecl`-Statement besteht aus einem Variablennamen (Typ `String`), einem T
 in unserer Lispy-Sprache (Typ `Type`) und einer Expression für die Initialisierung
 (Typ `Expr`).
 
-Wir müssen im Name-Resolver prüfen, ob es diesen Typ wirklich gibt und dieser vom
+Wir müssen im Nameresolver prüfen, ob es diesen Typ wirklich gibt und dieser vom
 aktuellen Scope aus sichtbar ist, d.h. wir rufen `resolve(type)` auf.
 
 ::: tip
@@ -649,16 +649,16 @@ Wir haben damit alle in L-Var bekannten AST-Knoten vom Typ `Stmt` besucht
 laufen würden, wäre das ein Fehler - das wäre ein unbehandeltes Statement aus einer
 späteren Sprachstufe!
 
-Der Name-Resolver baut die Scope-Strukturen und damit die Symboltabellen während der
+Der Nameresolver baut die Scope-Strukturen und damit die Symboltabellen während der
 AST-Traversierung auf und wieder ab. Wir werden später in L-If einen Type-Checker
-hinzufügen, der als zweiter Pass nach dem Name-Resolver noch einmal über den AST
+hinzufügen, der als zweiter Pass nach dem Nameresolver noch einmal über den AST
 läuft und die Typen prüft. Hier brauchen wir für jedes Statement erneut den Scope
 bzw. die Symboltabelle, die für dieses Statement relevant ist. Damit wir die
 Symboltabellen dann nicht erneut aufbauen müssen, speichern wir einfach diese
 Information am Anfang von `resolve(stmt)` im Feld `symbols`.
 :::::
 
-# Name-Resolver - Traversierung für Expressions (Ausschnitt)
+# Nameresolver - Traversierung für Expressions (Ausschnitt)
 
 ::: notes
 In Lispy können Expressions als Teil von Statements vorkommen. In `resolve(stmt)`
@@ -732,7 +732,7 @@ eine unbehandelte Expression aus einer späteren Sprachstufe!
 ::: notes
 Wir haben im `NameResolverLvar` einige auf `public` gestellte Felder gesehen:
 `Scope scope`, `Map<Stmt, Scope> symbols` und `Map<Expr, Resolution> decls`. Hier
-werden bei der Traversierung des AST im Name-Resolver Daten gesammelt, die in
+werden bei der Traversierung des AST im Nameresolver Daten gesammelt, die in
 späteren AST-Passes (Type-Checker, Interpreter) relevant sind.
 
 Wir werden in späteren Sprachstufen noch weitere Daten sammeln, beispielsweise
@@ -824,7 +824,7 @@ Entsprechend sind im obigen Code in den `resolve()`-Methoden noch zwei weitere
 
 ::: readings
 Zur Namensauflösung kann man in [@Nystrom2021] in Kapitel 11 "Resolving and Binding"
-nachlesen. Dabei behandelt @Nystrom2021 die Verbindung zwischen Name-Resolver und
+nachlesen. Dabei behandelt @Nystrom2021 die Verbindung zwischen Nameresolver und
 Interpreter technisch anders als wir, aber das Grundprinzip der Namensauflösung ist
 ähnlich wie hier gezeigt.
 
@@ -843,10 +843,10 @@ aber die separate Klassenstruktur bringt gewisse Vorteile mit sich.
 -   k3: Ich kann eine Symboltabellen-Struktur für Nested Scopes in Java
     implementieren (inkl. `bind()` und `resolve()`) und auf einen gegebenen AST
     anwenden.
--   k3: Ich kann einen einfachen Name-Resolver entwerfen und implementieren, der
-    beim Traversieren des AST Scopes anlegt, Namen bindet und Referenzen auflöst.
+-   k3: Ich kann einen einfachen Nameresolver entwerfen und implementieren, der beim
+    Traversieren des AST Scopes anlegt, Namen bindet und Referenzen auflöst.
 -   k3: Ich kann mit Hilfe einer Sidetable (z.B. `SemaInfo`) Informationen wie
-    Scopes und Suchtiefen zwischen verschiedenen Compiler-Pässen (Name-Resolver,
+    Scopes und Suchtiefen zwischen verschiedenen Compiler-Pässen (Nameresolver,
     Interpreter) austauschen.
 -   k4: Ich kann an einem gegebenen L-Var-Programm begründen, ob die Namensauflösung
     korrekt ist, und Fehlerfälle (z.B. Mehrfachdefinition, Zugriff auf undefinierte
@@ -895,7 +895,7 @@ Sie sehen drei Varianten eines L-Var-Programms (hypothetische Beispiele):
 Diskutieren Sie in der Gruppe:
 
 -   Welche dieser Programme sind **semantisch** fehlerhaft in Lispy/L-Var und warum?
--   An welcher Stelle in Ihrem Name-Resolver würde der Fehler jeweils erkannt? (Beim
+-   An welcher Stelle in Ihrem Nameresolver würde der Fehler jeweils erkannt? (Beim
     `bind()`? Beim `resolve()`? In welcher Traversierungsreihenfolge?)
 -   Wie würden Sie die Fehlermeldung formulieren, damit man den Fehler möglichst
     schnell finden kann?
@@ -903,7 +903,7 @@ Diskutieren Sie in der Gruppe:
 **Reihenfolge bei `VarDecl` - zwei Varianten vergleichen**
 
 Betrachten Sie zwei alternative Implementierungen des `VarDecl`-Falls im
-Name-Resolver (Pseudocode):
+Nameresolver (Pseudocode):
 
 ``` java
 case VarDecl(var name, var type, var init) -> {

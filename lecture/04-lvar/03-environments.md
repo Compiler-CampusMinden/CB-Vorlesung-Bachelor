@@ -15,8 +15,8 @@ Variablen werden über `VarDecl` im aktuellen Environment definiert: Wir werten 
 Initialisierungsausdrücke aus und speichern den resultierenden Wert unter dem
 Variablennamen im aktuellen Environment. Lesezugriffe auf Variablen benutzen nicht
 mehr eine rekursive Suche durch die Environment-Struktur nach "oben", sondern
-greifen mithilfe der im Name-Resolver vorberechneten Tiefe gezielt auf das passende
-Environment zu. Der Name-Resolver hat bereits geprüft, ob Namen definiert und
+greifen mithilfe der im Nameresolver vorberechneten Tiefe gezielt auf das passende
+Environment zu. Der Nameresolver hat bereits geprüft, ob Namen definiert und
 sichtbar sind und ob es keine Mehrfachdefinitionen gibt, sodass der Interpreter hier
 keine aufwändige Fehlerprüfung mehr benötigt.
 
@@ -147,22 +147,22 @@ public record Env(Env parent, Map<String, Value> values) {
 
 Hier modellieren wir die Semantik von Lispy mit. Ein Name (Variable, ...) kann nur
 genau einmal pro Scope definiert werden - Mehrfachdefinitionen stellen einen Fehler
-dar. Das haben wir bereits in einem früheren Pass (Name-Resolver) geprüft, deshalb
+dar. Das haben wir bereits in einem früheren Pass (Nameresolver) geprüft, deshalb
 können wir hier das Definieren eines Namens in `define()` einfach halten. Das
 Definieren eines Namens (hier einer Variablen) passiert immer im aktuellen
 Scope/Environment.
 
 Für den Abruf eines Wertes zu einem Namen mit `get()` nutzen wir die im früheren
-Pass (Name-Resolver) berechnete Tiefeninformation: Dort hatten wir bereits für jeden
+Pass (Nameresolver) berechnete Tiefeninformation: Dort hatten wir bereits für jeden
 Namen (a) geprüft, ob dieser vom aktuellen Scope aus sichtbar ist, und (b)
 berechnet, wie viele Schritte (Scopes) man nach "oben" gehen muss. Eine `depth = 0`
 bedeutet dabei das aktuelle Environment, `depth = 1` das direkte Eltern-Environment
-usw. - genau mit dieser Konvention hat der Name-Resolver die Tiefen berechnet. Diese
+usw. - genau mit dieser Konvention hat der Nameresolver die Tiefen berechnet. Diese
 Information nutzen wir jetzt: Wir suchen uns nicht mehr rekursiv durch die
 Environments nach "oben" (wie in `Scope#resolve()`), sondern lassen uns gezielt das
 passende (Eltern-) Environment geben und rufen dort in der Hashmap `values` den
 gespeicherten Wert ab. Dass der Name vorhanden ist und in dieser "Tiefe", hatten wir
-bereits im Name-Resolver geprüft und müssen das hier nicht wiederholen.
+bereits im Nameresolver geprüft und müssen das hier nicht wiederholen.
 
 Wir haben eine *immutable* Semantik in Lispy, d.h. Variablen können im Laufe ihres
 Lebens **keine** neuen Werte zugewiesen werden. Deshalb müssen wir in `Env` keine
@@ -182,7 +182,7 @@ dem Namen `name` den neuen Wert `value` zuweist. (siehe Challenge/Hausaufgabe)
 ::: important
 ## Zusammenspiel semantische Analyse und Interpretation
 
-Die Prüfung der aufgezählten Fehlerzustände ist bereits im Name-Resolver
+Die Prüfung der aufgezählten Fehlerzustände ist bereits im Nameresolver
 (`NameResolverLvar` in Verbindung mit `Scope`) erfolgt! Dort haben wir bereits
 geprüft:
 
@@ -192,7 +192,7 @@ geprüft:
     von `VarExpr` mit `Scope#resolve()`
 
 Für jedes `define()` und `get()` hier im Interpreter bzw. Environment haben wir
-(wenn wir alles richtig gemacht haben) bereits **vorher** im Name-Resolver und
+(wenn wir alles richtig gemacht haben) bereits **vorher** im Nameresolver und
 Symboltabelle ein entsprechendes `bind()` und `resolve()` geprüft.
 
 **Deshalb braucht der Code für `Env` für diese Punkte keine extra Fehlerprüfungen!**
@@ -259,18 +259,18 @@ Der Unterschied liegt in der Benutzung:
 
     In einem `Scope`-Objekt ordnen wir während der semantischen Analyse jedem im
     Scope sichtbaren Namen genau seinen Deklarationsknoten (`Stmt`) im AST zu. Wir
-    bauen mit `Scope` die Symboltabellenstruktur im Name-Resolver auf. Dabei
-    betreten wir jeden Scope im Quelltext (AST), beispielsweise das
-    `let`-with-Scopes (oder später in L-Fun den Funktionskörper) und prüfen, ob wir
-    semantischen Regeln der Sprache Lispy eingehalten wurden: Sind alle Namen
-    sichtbar (ggf. über die Eltern-Beziehung bis zum globalen Scope hoch), werden
-    keine Namen im selben Scope mehrfach definiert, ist der Name bei einem
-    Lesevorgang bereits vorher definiert worden? Entsprechend speichern wir zu einem
-    Namen die Information der Definition, also den `Stmt`-Knoten des AST, der zu
-    diesem Namen gehört. Wir werden später in L-Fun sehen, dass wir zwar die lokalen
-    Variablen im Funktionskörper ganz normal auflösen, aber keine Funktionsaufrufe
-    verfolgen! **Wir interpretieren in der semantischen Analyse keine Anweisungen
-    oder Ausdrücke, sondern prüfen nur die Sichtbarkeiten.**
+    bauen mit `Scope` die Symboltabellenstruktur im Nameresolver auf. Dabei betreten
+    wir jeden Scope im Quelltext (AST), beispielsweise das `let`-with-Scopes (oder
+    später in L-Fun den Funktionskörper) und prüfen, ob wir semantischen Regeln der
+    Sprache Lispy eingehalten wurden: Sind alle Namen sichtbar (ggf. über die
+    Eltern-Beziehung bis zum globalen Scope hoch), werden keine Namen im selben
+    Scope mehrfach definiert, ist der Name bei einem Lesevorgang bereits vorher
+    definiert worden? Entsprechend speichern wir zu einem Namen die Information der
+    Definition, also den `Stmt`-Knoten des AST, der zu diesem Namen gehört. Wir
+    werden später in L-Fun sehen, dass wir zwar die lokalen Variablen im
+    Funktionskörper ganz normal auflösen, aber keine Funktionsaufrufe verfolgen!
+    **Wir interpretieren in der semantischen Analyse keine Anweisungen oder
+    Ausdrücke, sondern prüfen nur die Sichtbarkeiten.**
 
 -   `Env` ist die **dynamische** Sicht auf die Sichtbarkeitsbereiche.
 
@@ -538,7 +538,7 @@ Wenn wir eine Variable lesen wollen, beispielsweise in `(+ a b)`, dann taucht da
 als `VarExpr` im AST auf. Jede `VarExpr` kapselt dabei den Namen der Variablen (`a`,
 `b`).
 
-Wir haben vor dem Interpreter den Name-Resolver laufen lassen. Der hat (a) geprüft,
+Wir haben vor dem Interpreter den Nameresolver laufen lassen. Der hat (a) geprüft,
 ob im aktuellen Scope dieser Name sichtbar ist, und (b) berechnet, wie viele
 Schritte (Scopes) man nach "oben" gehen muss.
 
@@ -549,11 +549,11 @@ dort auf die Variable zugreifen und den dort gespeicherten Wert zurückliefern.
 ::: important
 ## Zusammenspiel semantische Analyse und Interpretation
 
-Auch hier gilt: Die notwendigen Prüfungen sind bereits im Name-Resolver
+Auch hier gilt: Die notwendigen Prüfungen sind bereits im Nameresolver
 (`NameResolverLvar` in Verbindung mit `Scope`) erfolgt! Wenn es dabei einen Fehler
 gegeben hätte, wären wir nicht im Interpreter angekommen. Beispielsweise wenn die
 referenzierte Variable nicht sichtbar wäre vom aktuellen Scope aus, dann hätte das
-der Name-Resolver bereits vorher festgestellt.
+der Nameresolver bereits vorher festgestellt.
 
 **Deshalb brauchen wir hier keine extra Fehlerprüfungen!**
 
@@ -581,7 +581,7 @@ Fehler hätten nämlich bereits in der semantischen Analyse auffallen müssen!
 -   `VarDecl`: Initialisierung evaluieren, [Name und Wert im aktuellen
     `Env`]{.notes} mit `define(name, value)` eintragen
 -   `VarExpr`:
-    -   über vom Name-Resolver berechnete Tiefe das passende `Env` finden, und
+    -   über vom Nameresolver berechnete Tiefe das passende `Env` finden, und
     -   Wert mit `get(name, depth)` lesen
 
 ::: readings
@@ -589,7 +589,7 @@ Zur Interpretation von Statements kann man in [@Nystrom2021] in Kapitel 8
 "Statements and State" nachlesen, dort noch ohne Tiefeninformation. In Kapitel 11
 "Resolving and Binding" wird dann die Namensauflösung und Berechnung der
 Tiefeninformation eingeführt. Dabei behandelt @Nystrom2021 die Verbindung zwischen
-Name-Resolver und Interpreter technisch anders als wir, aber das Grundprinzip der
+Nameresolver und Interpreter technisch anders als wir, aber das Grundprinzip der
 Namensauflösung ist ähnlich wie hier gezeigt.
 :::
 
@@ -603,7 +603,7 @@ Namensauflösung ist ähnlich wie hier gezeigt.
 -   k3: Ich kann einen bestehenden Ausdrucksinterpreter um die Ausführung von
     Statements mit `exec(Stmt)` erweitern
 -   k3: Ich kann Variablenzugriffe (`VarExpr`) so implementieren, dass die vom
-    Name-Resolver berechnete Tiefe zur Auswahl des richtigen Environments verwendet
+    Nameresolver berechnete Tiefe zur Auswahl des richtigen Environments verwendet
     wird
 -   k4: Ich kann anhand eines gegebenen Programms den Zustand des Environments zu
     ausgewählten Programmpunkten analysieren und begründen
@@ -647,7 +647,7 @@ neuen Wert `value` zuweist. Skizzieren Sie diese Methode.
 
 Beachten Sie die Semantik: Bei einer Zuweisung wie `c = 42;` muss die Variable vom
 aktuellen Scope aus sichtbar sein, aber sie muss nicht im aktuellen Scope selbst
-definiert sein. Im Name-Resolver hatten wir bereits die Sichtbarkeit geprüft und
+definiert sein. Im Nameresolver hatten wir bereits die Sichtbarkeit geprüft und
 berechnet, wie viele Schritte man in der Scope-/Environment-Kette nach "oben" gehen
 muss bis zum Scope/Environment, in dem dieser Name definiert wurde. Nutzen Sie diese
 Information.
@@ -683,10 +683,10 @@ case AssignStmt(var assignee, var expr) -> {
 ```
 -->
 
-**Fehlerfälle - Was passiert, wenn der Name-Resolver "versagt"?**
+**Fehlerfälle - Was passiert, wenn der Nameresolver "versagt"?**
 
 Angenommen, in Ihrem L-Var-Compiler gäbe es (hypothetisch) einen Bug im
-Name-Resolver, sodass für einige `VarExpr`-Knoten keine oder eine falsche Tiefe in
+Nameresolver, sodass für einige `VarExpr`-Knoten keine oder eine falsche Tiefe in
 `sema.decls` eingetragen wird.
 
 1.  Diskutieren Sie anhand eines kleinen Beispiels:

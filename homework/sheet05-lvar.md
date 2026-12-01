@@ -18,7 +18,7 @@ Betrachten Sie das folgende L-Var-Programm:
   (+ x y))
 ```
 
-Skizzieren Sie die Arbeit des Name-Resolvers:
+Skizzieren Sie die Arbeit des Nameresolvers:
 
 1.  Zeichnen Sie den Scope-Baum und tragen Sie in jeden Scope die dort definierten
     Variablen ein.
@@ -31,7 +31,7 @@ Skizzieren Sie die Arbeit des Name-Resolvers:
 
 # A5.2: L-Var: `NameResolverLvar#resolve()` ergänzen (\*)
 
-Sie haben im Skript für L-Var den Name-Resolver `NameResolverLvar` kennengelernt.
+Sie haben im Skript für L-Var den Nameresolver `NameResolverLvar` kennengelernt.
 Dabei wurde die Implementierung für die AST-Knoten `ExprStmt` (`Stmt`) sowie
 `SubExpr`, `MulExpr` und `DivExpr` (alle drei `Expr`) nicht gezeigt.
 
@@ -97,7 +97,7 @@ Betrachten Sie erneut das Programm von oben:
   (+ x y))
 ```
 
-Der Name-Resolver hat für jede `VarExpr` eine Tiefe berechnet. Der Interpreter
+Der Nameresolver hat für jede `VarExpr` eine Tiefe berechnet. Der Interpreter
 verwendet diese Tiefe, um vom aktuellen `Env` aus das passende Environment
 auszuwählen.
 
@@ -162,9 +162,9 @@ Für C-Var gelten die folgenden Festlegungen:
 -   Variablenzugriffe werden lexikalisch aufgelöst.
 -   Es darf keine Zugriffe (lesend, schreibend) auf nicht sichtbare Variablen geben.
 -   Zuweisungen dürfen in C-Var nur an Variablen erfolgen.
--   Der Name-Resolver speichert für jede Variablenreferenz (auch für die
-    Zielvariable einer Zuweisung!) die Tiefe, die der Interpreter später zum Zugriff
-    auf das passende Environment verwendet.
+-   Der Nameresolver speichert für jede Variablenreferenz (auch für die Zielvariable
+    einer Zuweisung!) die Tiefe, die der Interpreter später zum Zugriff auf das
+    passende Environment verwendet.
 -   Ein C-Var-Programm besteht aus einer **Folge von Statements**.
 -   **Abweichungen** vom "echten" C++:
     -   Zuweisungen ergeben in Mini-C++ keinen Wert (sind also Statements und nicht
@@ -214,7 +214,7 @@ Erwartungen entspricht.
     Überschreiben Sie die benötigten `visitXYZ()`-Methoden und erläutern Sie kurz,
     welche bisherigen Methoden Sie weiterverwenden können.
 
-## Schritt 3: Name-Resolver und Scopes
+## Schritt 3: Nameresolver und Scopes
 
 Implementieren Sie einen `NameResolverCvar`. Orientieren Sie sich am Vorgehen im
 Skript.
@@ -246,7 +246,7 @@ Prüfen Sie für diese Tests, ob die richtigen Namen im richtigen Scope gebunden
 wurden und die korrekte Tiefeninformation berechnet wurde.
 
 Erstellen Sie außerdem noch **Negativtests**: Welche Eingaben sollte der
-Name-Resolver zurückweisen?
+Nameresolver zurückweisen?
 
 ## Schritt 4: Interpreter und Environments
 
