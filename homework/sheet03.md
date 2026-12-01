@@ -56,7 +56,7 @@ eine Operation. Sie muss immer mit einem Newline abgeschlossen werden. Eine
 Anweisung hat keinen Wert.
 
 ``` python
-a := 10 - 5  # Zuweisung des Ausdruckes 10-5 (Integer-Wert 5) an die Variable a
+a := 10 - 5  # Zuweisung des Ausdruckes 10-5 (Integerwert 5) an die Variable a
 b := "foo"   # Zuweisung des Ausdrucks "foo" (String) an die Variable b
 ```
 
@@ -96,7 +96,7 @@ Es gibt in unserer Sprache folgende Operationen mit der üblichen Semantik:
 ### Beispiele für Ausdrücke
 
 ``` python
-10 - 5  # Der Integer-Wert 5
+10 - 5  # Der Integerwert 5
 "foo"   # Der String "foo"
 a       # Wert der Variablen a
 a + b   # Ergebnis der Addition der Variablen a und b

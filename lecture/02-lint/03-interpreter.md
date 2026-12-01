@@ -120,10 +120,10 @@ Trennung hilft uns später auch bei Typprüfung und Fehlerbehandlung.
 -   Idee:
     -   Rekursiv über den AST laufen
     -   Pro Knotentyp die passende Operation ausführen:
-        -   Literal (Integer): Als Integer-Wert zurückgeben
+        -   Literal (Integer): Als Integerwert zurückgeben
         -   Ausdruck (Addition, Subtraktion): linke und rechte Seite zu
             Integerwerten evaluieren, die Operation ausführen, Ergebnis als
-            Integer-Wert zurückgeben
+            Integerwert zurückgeben
 
 ::: notes
 Der Tree-Walking-Interpreter ist im Kern eine rekursive Funktion über dem AST. Für
