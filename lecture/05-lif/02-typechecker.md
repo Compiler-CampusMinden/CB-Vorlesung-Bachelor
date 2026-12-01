@@ -1,6 +1,6 @@
 ---
 author: Carsten Gips (HSBI)
-title: "L-If: Typen und Type-Checker"
+title: "L-If: Typen und Typechecker"
 ---
 
 ::: tldr
@@ -49,16 +49,16 @@ Bis L-Var war jeder Ausdruck ganzzahlig. Mit L-If kommen Booleans hinzu. Damit e
 ```
 
 ::: notes
-Der Interpreter könnte diese Fehler beim Ausführen entdecken, also zur **Laufzeit** einen Fehler werfen. Ein Type-Checker soll sie **vor der Ausführung** melden.
+Der Interpreter könnte diese Fehler beim Ausführen entdecken, also zur **Laufzeit** einen Fehler werfen. Ein Typechecker soll sie **vor der Ausführung** melden.
 
-Der Type-Checker ergänzt den Interpreter um eine **statische Plausibilitätsprüfung**. Er führt (wie der Name Resolver) das Programm nicht aus, sondern untersucht seine Struktur und die Typen seiner Ausdrücke.
+Der Typechecker ergänzt den Interpreter um eine **statische Plausibilitätsprüfung**. Er führt (wie der Nameresolver) das Programm nicht aus, sondern untersucht seine Struktur und die Typen seiner Ausdrücke.
 :::
 
 
 # Typen von Ausdrücken berechnen
 
 ::: notes
-Der Type-Checker ist eine Funktion zum Prüfen von Ausdrücken:
+Der Typechecker ist eine Funktion zum Prüfen von Ausdrücken:
 :::
 
 $$
@@ -77,7 +77,7 @@ Beispiel: Wenn `x` im aktuellen Kontext als `int` deklariert ist, liefert $\text
 Das entspricht dem Ergebnis dem "Typisierungsurteil"
 $\Gamma \vdash x : \texttt{int}$: Unter den Annahmen im Kontext $\Gamma$ hat der Ausdruck $x$ den Typ $\texttt{int}$.
 
-Dabei steht $\Gamma$ für den Kontext, in dem `x` deklariert ist. Unser Type-Checker nutzt dafür die vom Name-Resolver gespeicherte Auflösung von `x` auf seine `VarDecl` und liest daraus den deklarierten Typ.
+Dabei steht $\Gamma$ für den Kontext, in dem `x` deklariert ist. Unser Typechecker nutzt dafür die vom Nameresolver gespeicherte Auflösung von `x` auf seine `VarDecl` und liest daraus den deklarierten Typ.
 
 Die Funktion `check()` ist also die **algorithmische Umsetzung der Ableitung**: Sie prüft, ob sich das Urteil herleiten lässt, und gibt den ermittelten Typ zurück. Falls nicht, wirft sie einen Fehler.
 :::
@@ -107,7 +107,7 @@ $$
 $$
 
 ::: notes
-Addition und Subtraktion sind (wie auch Multiplikation und Division, hier nicht gezeigt) für Integer-Ausdrücke zugelassen und liefern einen Integer-Wert zurück.
+Addition und Subtraktion sind (wie auch Multiplikation und Division, hier nicht gezeigt) für Integer-Ausdrücke zugelassen und liefern einen Integerwert zurück.
 :::
 
 \smallskip
@@ -189,7 +189,7 @@ Damit würden wir fordern: Die Bedingung muss vom Typ `bool` sein, und beide Zwe
 ::: tip
 ## Ableitung aus dem Kontext $\Gamma$ und die Methode `check()`
 
-Die Funktion `check()` in unserem Type-Checker bringt den Kontext  $\Gamma$ quasi mit, bzw. genauer: Sie holt sich den Kontext (Symboltabellen, Scopes, Deklarationen) aus dem Sidetable. Gleichzeitig führt sie das Typurteil aus bzw. wirft einen Fehler.
+Die Funktion `check()` in unserem Typechecker bringt den Kontext  $\Gamma$ quasi mit, bzw. genauer: Sie holt sich den Kontext (Symboltabellen, Scopes, Deklarationen) aus dem Sidetable. Gleichzeitig führt sie das Typurteil aus bzw. wirft einen Fehler.
 
 Statt
 
@@ -271,7 +271,7 @@ In Lispy (und auch Mini-C++) implementieren wir die zweite Variante: `check(cond
 # Der Typechecker als weiterer AST-Pass
 
 ::: notes
-Der Type-Checker ist ein weiterer AST-Pass und fügt sich zwischen dem Nameresolver und dem Interpreter ein:
+Der Typechecker ist ein weiterer AST-Pass und fügt sich zwischen dem Nameresolver und dem Interpreter ein:
 
 ```
 Quelltext
@@ -417,7 +417,7 @@ Die Bedingung im `if` ist üblicherweise von Typ `bool`.
 
 Wir könnten entsprechend hier im Typechecker darauf bestehen, dass hier bei `check(cond)` ein `BuiltinType.BOOL` zurück kommt.
 
-In C und einigen anderen Sprachen reicht die sogenannte "*Truthiness*": Es reicht, wenn wir einen Wert von einem bekannten Typ bekommen. Wir entscheiden zur Laufzeit, ob dieser Wert als "*truthy*" zu lesen ist. Beispielsweise können in C Integer-Wert ungleich `0` im booleschen Kontext als `true` interpretiert werden (und der Wert `0` wird als `false` interpretiert). Ähnliches findet man in vielen Sprachen in Bezug auf Listen oder Strings: Der leere String oder die leere Liste wird als `false` interpretiert, sonst `true`.
+In C und einigen anderen Sprachen reicht die sogenannte "*Truthiness*": Es reicht, wenn wir einen Wert von einem bekannten Typ bekommen. Wir entscheiden zur Laufzeit, ob dieser Wert als "*truthy*" zu lesen ist. Beispielsweise können in C Integerwert ungleich `0` im booleschen Kontext als `true` interpretiert werden (und der Wert `0` wird als `false` interpretiert). Ähnliches findet man in vielen Sprachen in Bezug auf Listen oder Strings: Der leere String oder die leere Liste wird als `false` interpretiert, sonst `true`.
 
 Wir werden in Lispy (und in Mini-C++) diesen Weg gehen. Deshalb prüfen wir die Bedingung im `if` oder `while` nicht auf den konkreten Typ, sondern nur auf das Vorhandensein eines Typs, und überlassen dem Interpreter die Entscheidung über "wahr" und "falsch".
 :::
@@ -481,7 +481,7 @@ public enum BuiltinType implements Type {
 
 ::: readings
 Zur Namensauflösung kann man in [@Nystrom2021] in Kapitel 11 "Resolving and Binding"
-nachlesen. Dabei behandelt @Nystrom2021 die Verbindung zwischen Name-Resolver und
+nachlesen. Dabei behandelt @Nystrom2021 die Verbindung zwischen Nameresolver und
 Interpreter technisch anders als wir, aber das Grundprinzip der Namensauflösung ist
 ähnlich wie hier gezeigt.
 
@@ -500,10 +500,10 @@ aber die separate Klassenstruktur bringt gewisse Vorteile mit sich.
 -   k3: Ich kann eine Symboltabellen-Struktur für Nested Scopes in Java
     implementieren (inkl. `bind()` und `resolve()`) und auf einen gegebenen AST
     anwenden.
--   k3: Ich kann einen einfachen Name-Resolver entwerfen und implementieren, der
+-   k3: Ich kann einen einfachen Nameresolver entwerfen und implementieren, der
     beim Traversieren des AST Scopes anlegt, Namen bindet und Referenzen auflöst.
 -   k3: Ich kann mit Hilfe einer Sidetable (z.B. `SemaInfo`) Informationen wie
-    Scopes und Suchtiefen zwischen verschiedenen Compiler-Pässen (Name-Resolver,
+    Scopes und Suchtiefen zwischen verschiedenen Compiler-Pässen (Nameresolver,
     Interpreter) austauschen.
 -   k4: Ich kann an einem gegebenen L-Var-Programm begründen, ob die Namensauflösung
     korrekt ist, und Fehlerfälle (z.B. Mehrfachdefinition, Zugriff auf undefinierte

@@ -134,7 +134,7 @@ Hinweis: Wir leiten den AST-Builder von der vorigen Sprachstufe L-Var ab und erg
 Hinweis: Hier sind nur einige Beispiele gezeigt ...
 
 
-# Name-Resolver: Beispiel If/Else; Erinnerung Ableitung
+# Nameresolver: Beispiel If/Else; Erinnerung Ableitung
 
 ```java
 public class NameResolverLif extends NameResolverLvar {
@@ -169,7 +169,7 @@ public class NameResolverLif extends NameResolverLvar {
 }
 ```
 
-Hinweis: Wir leiten den Name-Resolver von der vorigen Sprachstufe L-Var ab und ergänzen die neuen Fälle.
+Hinweis: Wir leiten den Nameresolver von der vorigen Sprachstufe L-Var ab und ergänzen die neuen Fälle.
 
 Hinweis: Hier sind nur einige Beispiele gezeigt ...
 
@@ -269,7 +269,7 @@ Bisher: reine Arithmetik, nur Expressions, kein Zustand
 :::
 
 ::: notes
-Bisher hatten wir in L-Int und darauf aufbauend in L-Expr nur Integer-Werte und
+Bisher hatten wir in L-Int und darauf aufbauend in L-Expr nur Integerwerte und
 arithmetische Operationen betrachtet. Wir können damit prima Taschenrechner spielen,
 aber für ernsthafte Programme fehlen uns noch Variablen und Blöcke (L-Var),
 Kontrollstrukturen (L-If) und Funktionen (L-Fun) ...
@@ -311,7 +311,7 @@ korrekten Speicherort. Wir werden darüber im Interpreter noch einmal sprechen u
 
 Im Beispiel definieren wir in unserem Lispy-Dialekt L-Var eine Variable `x` vom Typ
 `int` und initialisieren sie mit dem Wert `5`. Dabei bedeutet der Typ `int` in L-Var
-offensichtlich Integer-Werte. Wenn wir später auf diese Variable lesend zugreifen,
+offensichtlich Integerwerte. Wenn wir später auf diese Variable lesend zugreifen,
 können wir diesen Wert abrufen. Die Variable `y` wird nicht explizit initialisiert
 und bekommt zur Laufzeit (im Interpreter) einen **Defaultwert** passend zu ihrem
 Typ.
@@ -552,7 +552,7 @@ Expression dar.
 Zusätzlich haben wir aber nun auch Statements: Variablendefinition und `let` mit
 lokalen Bindungen und einem lokalen Scope.
 
-Außerdem taucht zum ersten Mal ein expliziter Typ auf: Integer-Werte werden mit dem
+Außerdem taucht zum ersten Mal ein expliziter Typ auf: Integerwerte werden mit dem
 Typnamen `int` bezeichnet.
 
 Unser Programm besteht ab jetzt aus einer Menge von Statements, d.h. wir betrachten
