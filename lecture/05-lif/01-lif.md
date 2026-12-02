@@ -339,7 +339,6 @@ den nachfolgenden Bausteinen die Sonderbehandlung.
 Wir leiten den Nameresolver von der vorigen Sprachstufe L-Var ab und ergänzen die
 neuen Fälle (Auswahl):
 
-
 ``` java
 public class NameResolverLif extends NameResolverLvar {
     @Override
@@ -431,7 +430,6 @@ definieren.
 Für jedes neue Statement im AST müssen wir einen weiteren Zweig in `exec()`
 einbauen, und für jede neue Expression müssen wir einen Fall in `eval()` ergänzen.
 
-
 ``` java
 public class InterpreterLif extends InterpreterLvar {
     @Override
@@ -459,7 +457,6 @@ public class InterpreterLif extends InterpreterLvar {
 :::
 
 ::: slides
-
 ``` java
 public class InterpreterLif extends InterpreterLvar {
     @Override protected void exec(Stmt stmt) { /* ... */ }
@@ -472,7 +469,6 @@ public class InterpreterLif extends InterpreterLvar {
     }
 }
 ```
-
 :::
 
 # L-If: Interpretation der Verzweigung
@@ -594,16 +590,17 @@ Environments in einem `try`/`finally` passieren:
 
 # Wrap-up
 
-- **Expression**:
-  -   `true` und `false` sind Literale vom Typ `bool`
-  -   Vergleiche liefern boolesche Werte; die Typregeln legen zulässige Operanden fest
+-   **Expression**:
+    -   `true` und `false` sind Literale vom Typ `bool`
+    -   Vergleiche liefern boolesche Werte; die Typregeln legen zulässige Operanden
+        fest
 
 \smallskip
 
-- **Statements**:
-  -   `if` und `times` sind Statements
-  -   Fehlender `else`-Zweig: im AST als leeres `BlockStmt`
-  -   `times` bindet pro Durchlauf neue `int`-Zählvariable in lokalem Environment
+-   **Statements**:
+    -   `if` und `times` sind Statements
+    -   Fehlender `else`-Zweig: im AST als leeres `BlockStmt`
+    -   `times` bindet pro Durchlauf neue `int`-Zählvariable in lokalem Environment
 
 \smallskip
 
@@ -611,7 +608,8 @@ Environments in einem `try`/`finally` passieren:
 
 \bigskip
 
--   **Ausblick**: Typechecker prüft Typregeln (Bedingungen, Vergleiche, Schleifenzähler)
+-   **Ausblick**: Typechecker prüft Typregeln (Bedingungen, Vergleiche,
+    Schleifenzähler)
 
 ::: readings
 In [@Nystrom2021] kann man in Kapitel 9 "Control Flow" nachlesen. Auch die
