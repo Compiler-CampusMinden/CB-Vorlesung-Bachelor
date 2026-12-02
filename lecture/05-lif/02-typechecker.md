@@ -4,32 +4,13 @@ title: "L-If: Typen und Typechecker"
 ---
 
 ::: tldr
+Der Typechecker ist ein zentraler Bestandteil der semantischen Analyse und prüft die Typkorrektheit eines Programms **vor der Ausführung**. Während die Syntaxanalyse (Lexer/Parser) sicherstellt, dass ein Programm syntaktisch korrekt ist, überprüft der Typechecker, ob es auch semantisch sinnvoll ist - etwa ob Variablen vor ihrer Nutzung deklariert sind, ob Operationen auf den richtigen Typen angewendet werden oder ob Bedingungen gültige Typen haben.
 
-TODO
+Dazu nutzt der Typechecker **Symboltabellen**, die vom Nameresolver vorbereitet wurden, um Bezeichner an ihre Deklarationen zu binden. Diese Tabellen sind hierarchisch organisiert, um verschachtelte Scopes (z.B. Blöcke oder Funktionen) abzubilden. Der Typechecker traversiert den AST und prüft jeden Ausdruck und jedes Statement auf Typkonsistenz, indem er Regeln wie "Addition erwartet zwei Integer" oder "Vergleiche erwarten Integer" anwendet.
 
-Auf die lexikalische Analyse und die Syntaxanalyse folgt die **semantische
-Analyse**. Nach dem Parsen steht fest, dass ein Programm *syntaktisch korrekt* ist.
-Nun muss geprüft werden, ob es auch *semantisch korrekt* ist. Dazu gehören
-insbesondere die Identifikation und Sammlung von Bezeichnern, die Zuordnung zu den
-richtigen **Sichtbarkeitsbereichen** (**Scopes**) und das Validieren der Nutzung
-dieser Bezeichner.
+Ein zentrales Konzept ist die algorithmische Umsetzung von Typurteilen (z.B. $ \Gamma \vdash e : \tau$), die der Typechecker in Java als Funktion `check(Expr)` implementiert. Dabei wird für jeden Ausdruck der Typ berechnet und im Sidetable (`sema.types`) gespeichert, um ihn später im Interpreter zu nutzen. Besonders wichtig ist die Entscheidung für "Truthiness" bei Bedingungen: Statt strikt `bool` zu verlangen, akzeptiert der Typechecker jeden Typ und überlässt die Interpretation dem Interpreter - ähnlich wie in C, wo `0` als `false` und alle anderen Werte als `true` gelten.
 
-Je nach Sprache müssen z.B. Variablen und Funktionen vor ihrer Benutzung deklariert
-sein; Mehrfachdefinitionen im selben Scope sind oft verboten und Funktionen dürfen
-nicht wie Variablen verwendet werden (und umgekehrt).
-
-Als Werkzeug verwendet man (hierarchische) Tabellen, sogenannte **Symboltabellen**,
-um alle Symbole und Zusatzinformationen über sie zu verwalten. Wenn die Sprache
-Nested Scopes kennt, spiegelt sich dies in den Symboltabellen wider: Sie sind
-entsprechend hierarchisch organisiert, typischerweise als verkettete
-Tabellenstruktur.
-
-Eine zentrale Aufgabe ist das **Binden** von Bezeichnern an den Scope, in dem sie
-definiert werden: `bind()`, sowie das spätere **Auflösen** von Bezeichnern aus dem
-aktuellen oder einem umgebenden Scope: `resolve()`.
-
-Diese **lexikalische Namensauflösung** ist die Grundlage für weitere semantische
-Prüfungen, Typprüfung und letztlich Interpretation oder Codegenerierung.
+Der Typechecker arbeitet als zusätzlicher AST-Pass zwischen Nameresolver und Interpreter und stellt sicher, dass nur typkorrekte Programme weiterverarbeitet werden. Er prüft nicht nur Ausdrücke (z.B. Literale, Variablen, arithmetische Operationen), sondern auch Statements wie `if` oder `VarDecl`. Für letztere wird etwa geprüft, ob der Initialisierungsausdruck zum deklarierten Typ passt. Fehler werden sofort gemeldet, sodass der Interpreter keine Laufzeitfehler mehr verarbeiten muss.
 :::
 
 
@@ -54,7 +35,7 @@ Bis L-Var war jeder Ausdruck ganzzahlig. Mit L-If kommen Booleans hinzu. Damit e
 ::: notes
 Der Interpreter könnte diese Fehler beim Ausführen entdecken, also zur **Laufzeit** einen Fehler werfen. Ein Typechecker soll sie **vor der Ausführung** melden.
 
-Der Typechecker ergänzt den Interpreter um eine **statische Plausibilitätsprüfung**. Er führt (wie der Nameresolver) das Programm nicht aus, sondern untersucht seine Struktur und die Typen seiner Ausdrücke.
+Der Typechecker ergänzt den Interpreter um eine **statische Typprüfung**. Er führt (wie der Nameresolver) das Programm nicht aus, sondern untersucht seine Struktur und die Typen seiner Ausdrücke.
 :::
 
 
@@ -187,7 +168,20 @@ $$
 }
 $$
 
-Damit würden wir fordern: Die Bedingung muss vom Typ `bool` sein, und beide Zweige des `if` müssen zu validen Typen evaluieren. Eigentlich könnte man hier noch strenger sein und fordern, dass beide denselben Typ ergeben müssen - das würde vor allem dann eine Rolle spielen, wenn man `if` als  Expression betrachten würde. Wir behandeln es als Statement, also haben wir kein Ergebnis und wir können etwas entspannter sein ... Wir werden weiter unten sogar noch sehen, dass wir der Tradition der Programmiersprache C folgen und auch für die Bedingung entspannter sind: Bei uns muss sie einfach nur valide sein, der Interpreter entscheidet später dann über dem konkreten Wert die "*Truthiness*" des Werts.
+Damit würden wir fordern: Die Bedingung muss vom Typ `bool` sein, und beide Zweige des `if` müssen zu validen Typen evaluieren. Eigentlich könnte man hier noch strenger sein und fordern, dass beide denselben Typ ergeben müssen - das würde vor allem dann eine Rolle spielen, wenn man `if` als  Expression betrachten würde. Wir behandeln es als Statement, also haben wir kein Ergebnis und wir können etwas entspannter sein ... Wir werden weiter unten sogar noch sehen, dass wir der Tradition der Programmiersprache C folgen und auch für die Bedingung entspannter sind: **Bei uns in Lispy muss sie einfach nur valide sein, der Interpreter entscheidet später dann über dem konkreten Wert die "*Truthiness*" des Werts**. D.h. es gilt für Lispy:
+
+$$
+\frac{
+\Gamma \vdash e : \text{ok}
+\qquad
+\Gamma \vdash s_1\ \text{ok}
+\qquad
+\Gamma \vdash s_2\ \text{ok}
+}{
+\Gamma \vdash \texttt{if } e \texttt{ then } s_1 \texttt{ else } s_2\ \text{ok}
+}
+$$
+
 
 ::: tip
 ## Ableitung aus dem Kontext $\Gamma$ und die Methode `check()`
@@ -214,7 +208,7 @@ Die Ableitung steht "unter dem Strich": Wenn die Teile über dem Strich gelten, 
 ::: tip
 ## Closed-World-Assumption
 
-Wir haben hier eine deklarative Definition eines Typsystems. Die Regeln legen fest, welche Urteile ableitbar sein. Das ist im Prinzip so ähnlich wie die Closed-World-Assumption: Was nicht explizit aufgeschrieben ist bzw. sich aus den Fakten und Regeln ableiten lässt, gilt nicht. In der Typtheorie würde man es eher so formulieren: Ein Ausdruck ist typisierbar, wenn sich sein Typ nach den Regeln des Typsystems herleiten lässt.
+Wir haben hier eine deklarative Definition eines Typsystems. Die Regeln legen fest, welche Urteile ableitbar sein. Das ist im Prinzip so ähnlich wie die Closed-World-Assumption in der klassischen Logik und in der Typtheorie: Was nicht explizit aufgeschrieben ist bzw. sich nicht aus den Fakten und Regeln ableiten lässt, gilt nicht. In der Typtheorie würde man es eher so formulieren: Ein Ausdruck ist typisierbar, wenn sich sein Typ nach den Regeln des Typsystems herleiten lässt.
 
 Wenn wir also für einen Ausdruck keinen Typ ableiten können, haben wir einen Fehler im geprüften Code gefunden.
 :::
@@ -349,7 +343,7 @@ protected Type check(Expr expr) {
 
 protected Type checkNumeric(Expr lhs, Expr rhs) {
     Type t1 = check(lhs);  if(t1 != INT) throw new RuntimeException("numeric type expected");
-    Type t2 = check(lhs);  if(t2 != INT) throw new RuntimeException("numeric type expected");
+    Type t2 = check(rhs);  if(t2 != INT) throw new RuntimeException("numeric type expected");
     return INT;
 }
 ```
@@ -463,26 +457,21 @@ public enum BuiltinType implements Type {
 
 # Wrap-Up
 
-TODO
-
--   **Semantische Analyse**: Traversierung des AST [(oft mehrere Passes über den AST
-    notwendig)]{.notes}
-    -   Identifikation und Sammlung der Bezeichner [(in L-Var Variablen, später
-        Funktionen/Klassen)]{.notes}
-    -   Zuordnung zur richtigen Ebene (Scopes)
-    -   Validieren der Nutzung von Symbolen [(Mehrfachdefinition, Nutzung
-        undefinierter Namen)]{.notes}
-    -   Später (L-If, ...): Typkonsistenz
+- **Semantische Analyse**: Prüft **Typkonsistenz**, Scopes und Namensauflösung vor der Ausführung
+  - Typechecker als AST-Pass zwischen Nameresolver und Interpreter
 
 \smallskip
 
--   **Symboltabellen**: Verwaltung von Symbolen [(und Informationen über
-    Bezeichner)]{.notes}
-    -   Blöcke: Nested Scopes =\> hierarchische Organisation [(Scopes sind zu einer
-        Kette (bzw. einem Baum) verlinkt)]{.notes}
-    -   **Binden** von Bezeichnern an ihren jeweiligen Scope =\> `bind()`
-    -   **Abrufen** von Bezeichnern aus dem aktuellen Scope oder den Elternscopes
-        =\> `resolve()`
+- **Typurteile** ($\Gamma \vdash e : \tau$): [Algorithmisch umgesetzt in]{.notes} `check(Expr)` [- berechnet Typ oder wirft Fehler]{.notes}
+- **Truthiness**: Bedingungen müssen nicht `bool` sein; Interpretation zur Laufzeit
+
+\smallskip
+
+- **Typregeln** für L-If:
+  - Arithmetik: Nur `int` erlaubt, Ergebnis `int`
+  - Vergleiche: Operanden `int`, Ergebnis `bool`
+  - Gleichheit: Operanden müssen gleichen Typ haben, Ergebnis `bool`
+  - `if`: Bedingung typisierbar (Truthiness), Zweige werden geprüft
 
 ::: readings
 Zum Thema Typechecking in L-If kann man in [@Siek2023python] in Kapitel 5.2 "Type Checking L-If Programs" nachlesen.
@@ -496,26 +485,16 @@ Zum Thema Typen kann [@Pierce2002] empfohlen werden.
 :::
 
 ::: outcomes
-TODO
--   k2: Ich kann den Unterschied zwischen Syntaxanalyse und semantischer Analyse
-    erklären und typische Aufgaben der semantischen Analyse benennen.
--   k2: Ich kann erklären, was Scopes und lexikalische Namensauflösung sind und wie
-    sie das Verhalten von Programmen beeinflussen.
--   k3: Ich kann eine Symboltabellen-Struktur für Nested Scopes in Java
-    implementieren (inkl. `bind()` und `resolve()`) und auf einen gegebenen AST
-    anwenden.
--   k3: Ich kann einen einfachen Nameresolver entwerfen und implementieren, der
-    beim Traversieren des AST Scopes anlegt, Namen bindet und Referenzen auflöst.
--   k3: Ich kann mit Hilfe einer Sidetable (z.B. `SemaInfo`) Informationen wie
-    Scopes und Suchtiefen zwischen verschiedenen Compiler-Pässen (Nameresolver,
-    Interpreter) austauschen.
--   k4: Ich kann an einem gegebenen L-Var-Programm begründen, ob die Namensauflösung
-    korrekt ist, und Fehlerfälle (z.B. Mehrfachdefinition, Zugriff auf undefinierte
-    Namen) analysieren.
+- k2: Ich kann den Unterschied zwischen **Syntaxanalyse** und **semantischer Analyse** erklären und typische Aufgaben der semantischen Analyse (z.B. Typprüfung, Namensauflösung) benennen.
+- k2: Ich kann Typurteile ($\Gamma \vdash e : \tau$) erklären und in eigene Worte fassen, was sie über ein Programm aussagen.
+- k3: Ich kann für einen gegebenen Ausdruck in L-If den **erwarteten Typ** ableiten und prüfen, ob der Ausdruck typkorrekt ist (z.B. `(+ true 1)` als Fehler identifizieren).
+- k3: Ich kann einen einfachen **Typechecker für Ausdrücke** in Java implementieren, der Typregeln anwendet (z.B. `check(AddExpr)` prüft, ob beide Operanden `int` sind).
+- k3: Ich kann erklären, was **Truthiness** bedeutet, und an Beispielen demonstrieren, wie Bedingungen in L-If interpretiert werden (z.B. `(if 0 ...)`).
+- k4: Ich kann für ein gegebenes L-If-Programm `Fehler in der Typprüfung` finden (z.B. falsche Typen in Vergleichen oder arithmetischen Operationen) und korrigieren.
 :::
 
 ::: challenges
-**Prüfen weiterer Expressions und Statements**
+**Typprüfung für fehlende Expressions und Statements**
 
 Wir haben im Skript die Typprüfung nur für ausgewählte Expressions und Statements gesehen.
 
@@ -524,6 +503,15 @@ Skizzieren Sie die fehlenden Prüfungen für
  sowie  `VarDecl`, `AssignStmt` (nur Mini-C++),  `TimesStmt`, `WhileStmt` (nur Mini-C++) (alles `Stmt`).
 
 
-TODO
+**Truthiness in Bedingungen**
+
+Diskutieren Sie in Kleingruppen, wie Bedingungen in L-If interpretiert werden sollen. Soll der Typechecker strikt `bool` verlangen oder "Truthiness" wie in C zulassen?
+
+Fragen zur Diskussion:
+- Welche Vor- und Nachteile hat die strikt boolesche Bedingung?
+- Wie würde sich die Implementierung des Interpreters ändern, wenn der Typechecker nur `bool` zulassen würde?
+- Geben Sie Beispiele für Sprachen, die Truthiness nutzen (z.B. Python, JavaScript) und solche, die strikt boolesche Bedingungen verlangen (z.B. Java).
+
+Ziel: Reflexion über Sprachdesign-Entscheidungen und deren Auswirkungen auf Implementierung und User.
 
 :::
