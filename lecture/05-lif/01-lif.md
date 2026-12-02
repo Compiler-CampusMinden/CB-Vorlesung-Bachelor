@@ -4,6 +4,8 @@ title: "L-If: Überblick, Syntax und AST"
 ---
 
 ::: tldr
+TODO
+
 In L-Var erweitern wir Lispy um Variablen und führen damit erstmals **Zustand** in
 unsere Programme ein.
 
@@ -29,14 +31,92 @@ bildet die Grundlage, um in den nächsten Schritten Namensauflösung mit Scopes 
 einen Interpreter mit Environments und Statements zu implementieren.
 :::
 
-# Beispiele in L-If
+# L-If: Boolesche Werte und Vergleiche
 
-- Vergleiche
-- If/Else
-- Schleifen
+::: notes
+Bisher kennen wir in Lispy nur einfache arithmetische Ausdrücke, und seit L-Var auch Variablen und Scopes. Mit L-If kommen nun weitere nützliche
+Features hinzu: Wir führen boolesche Werte (`true`, `false`) ein und können Ausdrücke vergleichen.
+Zusätzlich führen wie Kontrollstrukturen `if`/`else` und Schleifen mit `times` ein.
+:::
 
-# Konkrete Syntax
+```clojure
+(def x : int 10)
 
+(< 4 (+ 2 x))       ;; true
+(== 4 (+ 2 x))      ;; false
+(== 10 x)           ;; true
+
+(def y : bool true)
+y                   ;; true
+
+(== y true)         ;; true
+(< y true)          ;; error (Type Checker)
+(== y x)            ;; error (Type Checker)
+```
+
+# L-If: Kontrollstrukturen und Schleifen
+
+::: notes
+Da wir nun boolesche Werte haben, können wir auch Verzweigungen wie `if`/`else` einbauen:
+:::
+
+```clojure
+(if (< 1 x) 1 (else 2))     ;; 1
+
+
+(def x : int 10)
+
+(if x 1 (else 2))           ;; 1
+(if 0 1 (else 2))           ;; 2
+```
+
+::: notes
+Die Form ist `(if cond ifbranch (else elsebranch))`. Dabei ist der `else`-Zweig optional.
+
+Die Bedingung `cond` kann ein boolescher Ausdruck sein. Aber auch andere Werte (wir kennen im Moment nur Integer und Booleans) können "*truthy*" ausgewertet werden: In C wird der Wert `0` in einem booleschen Kontext als "falsch" und alle anderen Integerwerte als "wahr" behandelt.
+:::
+
+\bigskip
+
+::: notes
+Auch Schleifen sind mit `times` möglich:
+:::
+
+```clojure
+(times 3 (i) (print i))     ;; 0 1 2
+```
+
+::: notes
+Der Ausdruck hinter `times` gibt an, wie oft die Schleife durchlaufen werden soll. Danach folgt ein Variablenname, über den man
+in den nachfolgenden Statements der Schleife auf den Zählindex zugreifen kann. Für den Variablennamen wird kein Typ angegeben, intern
+wird dieser auf `int` festgesetzt und geprüft.
+
+::: tip
+Im Beispiel wurde zur Demonstration die im Lispy-Interpreter **eingebaute Funktion** `print()` genutzt. Wir werden in L-Fun die Konzepte von Funktionen und
+eingebauten ("nativen") Funktionen kennenlernen.
+:::
+
+::: important
+Lispy ist wie viele funktionale Sprachen **immutable**: Variablen können nicht verändert werden. Damit lassen sich die
+klassischen Schleifenkonstrukte wie `for` und `while` zwar prinzipiell darstellen, aber so richtig sinnvoll sind sie nicht, da beide
+Kontrollstrukturen auf veränderbaren Variablen basieren. D.h. unsere `while`-Schleife könnte zwar die Bedingung abfragen, aber da wir die
+eingesetzte Variable nicht mehr ändern können, würde diese Schleife entweder nie (Bedingung ist falsch) oder "ewig" (Bedingung ist wahr)
+laufen ...
+
+Wir werden in L-Fun sehen, wie wir klassische `for`- und `while`-Schleifen mit Hilfe rekursiver Funktionen modellieren können.
+
+In **Mini-C++** sind Variablen **mutable**. Hier machen die klassischen `for`- und `while`-Schleifen wieder mehr Sinn, weshalb wir
+diese dort einbauen. Zudem werden wir `for`-Schleifen nach dem Parsen in `while`-Schleifen im AST umbauen, so dass der Interpreter gar keine
+`for`-Schleifen kennen muss. Das ist ein Beispiel für **Desugaring** (Auflösen von syntaktischem "Zucker").
+:::
+
+:::
+
+# L-If: Konkrete Syntax
+
+::: notes
+Wie immer ergänzen wir die bisherige konkrete Syntax mit den neuen Regeln:
+:::
 
 ```ebnf
 eform ::= '(' '+' eform eform+ ')' | '(' '-' eform eform+ ')' | INT
@@ -63,11 +143,24 @@ type  ::= 'bool'
 lif   ::= sform* EOF
 ```
 
-Hinweis: Daraus dann wieder die ANTLR-Grammatik ableiten/ergänzen.
+::: notes
+Wir führen hier den Typ `bool` ein. Als Werte erlauben wir die Literale `true` und `false`, die für sich bereits Expressions (`eform`) sind.
+Darüber hinaus gibt es neue Expressions, um zwei Ausdrücke auf größer/kleiner und Gleichheit vergleichen zu können.
 
+Die Schleife mit `times` und die Verzweigung mit `if`/`else` sind in Lispy Statements, d.h. sie ergeben jeweils keinen Wert. Es gibt Sprachen,
+wo beispielsweise `if` wie eine Expression genutzt werden kann.
 
-# Abstrakte Syntax
+::: tip
+**Hinweis**: Aus der konkreten Syntax kann man wieder die ANTLR-Grammatik ableiten bzw. ergänzen.
+:::
+:::
 
+# L-If: Abstrakte Syntax
+
+::: notes
+Wir hatten in der konkreten Syntax für L-If neue Expressions für Vergleiche und die Boolean-Literale sowie zwei neue Statements
+eingeführt. Diese müssen wir in der abstrakten Syntax berücksichtigen:
+:::
 
 ```ebnf
 Expr = IntLiteral(Int) | AddExpr(Expr, Expr) | SubExpr(Expr, Expr)
@@ -87,12 +180,28 @@ Type = BoolType
 Lif  = [Stmt]
 ```
 
-Hinweis: Designentscheidung: `else`-Zweig ist optional, aber wir bauen im AST immer ein `BlockStmt` ein. Dieses enthält eine Liste mit Statements, die dann ggf. leer ist. Also kein `Optional<BlockStmt>` in der API. Vergleiche mit dem Initialisierungsausdruck für `VarDecl`!
+::: notes
+::: tip
+## Designentscheidung
 
-Hinweis: Daraus wieder Klassen für den AST ableiten.
+Der `else`-Zweig im `IfStmt` ist optional, aber wir bauen im AST immer ein `BlockStmt` ein. Dieses enthält eine Liste mit Statements, die dann ggf. leer ist.
 
+Die Alternative wäre ein `Optional<BlockStmt>` in der API gewesen mit den dann nachfolgend notwendigen Sonderbehandlungen.
 
-# AST-Builder: Ableitung (Erinnerung, eine Regel)
+Vergleiche mit dem Initialisierungsausdruck für `VarDecl`!
+:::
+
+::: tip
+**Hinweis**: Daraus leiten wir wieder Klassen für den AST ab und ergänzen die bisherigen Klassen.
+:::
+:::
+
+::: notes
+# L-If: AST-Builder ableiten und ergänzen
+
+Der AST-Builder für L-If wird wie gewohnt vom AST-Builder der Vorstufe (hier L-Var) abgeleitet. Damit erben wir alle
+bisherigen Fähigkeiten und brauchen nur noch die neuen Funktionen ergänzen. Nachfolgend ist ein Teil der `visitXYZ()`-Methoden exemplarisch
+dargestellt:
 
 ```java
 public class LispyAstBuilderLif extends LispyAstBuilderLvar {
@@ -129,16 +238,33 @@ public class LispyAstBuilderLif extends LispyAstBuilderLvar {
 }
 ```
 
-Hinweis: Wir leiten den AST-Builder von der vorigen Sprachstufe L-Var ab und ergänzen die neuen Fälle.
+Für den Vergleich auf *not equal*  hatten wir die Regel in der konkreten Syntax:
 
-Hinweis: Hier sind nur einige Beispiele gezeigt ...
+```ebnf
+'(' '!=' eform eform ')'
+```
+
+In der `visitNotEqualsExpr()`-Methode haben wir also über das Kontextobjekt Zugriff auf beide `eform`-Ausdrücke, d.h. der
+Zugriff über `ctx.eform()` liefert uns eine Liste mit beiden Ausdrücken.
+Wir müssen jeden Ausdruck einmal besuchen, damit wir aus dem Parsetree hier einen AST bekommen und fügen das dann in unserer
+neuen `NotEqualsExpr` zusammen.
+
+Für das `if`-Statement hatten wir einen Ausdruck für die Bedingung und immer einen "then-Branch", der
+`else`-Teil ist optional. Deshalb besuchen wir den Ausdruck für die Bedingung und ebenso die Statements im "then-Branch". Letztere
+fassen wir zu einem `BlockStmt`-Knoten im AST zusammen. Falls wir einen `else`-Teil haben, wiederholen wir das Vorgehen vom "then-Branch";
+anderenfalls legen wir einen `BlockStmt`-Knoten mit einer leeren Liste von Statements an. So ersparen wir uns in den nachfolgenden Bausteinen
+die Sonderbehandlung.
+:::
 
 
-# Nameresolver: Beispiel If/Else; Erinnerung Ableitung
+# L-If: Nameresolver ableiten und ergänzen
+
+::: notes
+Wir leiten den Nameresolver von der vorigen Sprachstufe L-Var ab und ergänzen die neuen Fälle (Auswahl):
+:::
 
 ```java
 public class NameResolverLif extends NameResolverLvar {
-
     @Override
     protected void resolve(Stmt stmt) {
         sema.symbols.put(stmt, scope);
@@ -149,649 +275,160 @@ public class NameResolverLif extends NameResolverLvar {
                 resolve(thenbranch);
                 resolve(elsebranch);
             }
-
             // ...
-
             default -> super.resolve(stmt);
         }
     }
-
     @Override
     protected void resolve(Expr expr) {
         switch (expr) {
             case BoolLiteral _ -> {} // nothing to do
             case LessThanExpr(var l, var r) -> List.of(l, r).forEach(this::resolve);
             // ...
-
             default -> super.resolve(expr);
         }
     }
 }
 ```
+::: notes
+Die neuen Statements müssen im `resolve(Stmt)` eingebaut werden, die neuen Expression im `resolve(Expr)`. Im Beispiel oben sind
+nur einige der neuen Elemente gezeigt.
 
-Hinweis: Wir leiten den Nameresolver von der vorigen Sprachstufe L-Var ab und ergänzen die neuen Fälle.
+Im Nameresolver prüfen wir, ob wir Namen kennen (bzw. "sehen können") und berechnen die Sprungtiefe in den Scopes/Environments. Entsprechend
+müssen wir beispielsweise beim `IfStmt` die Bedingung prüfen und auch für alle Statements in den beiden Branches rekursiv `resolve()` aufrufen.
+Analog rufen wir bei `LessThanExpr` für beide Kindbäume einmal `resolve()` auf und lösen die gegebenfalls vorhandenen Namen rekursiv auf.
 
-Hinweis: Hier sind nur einige Beispiele gezeigt ...
+Für alle anderen Fälle rufen wir einfach das geerbte Verhalten der Superklasse mit `super.resolve()` auf.
+:::
 
 
+# L-If: Interpreter ableiten und ergänzen
 
-# Interpreter: Beispiel Schleifen; Erinnerung Ableitung
-
-- neuer Value-Typ: Bool
+::: notes
+Wir haben einen neuen Typ für boolesche Werte eingeführt. Entsprechend muss auch der Interpreter zur Laufzeit ein neues `Value`
+kennenlernen:
+:::
 
 ```java
 record BoolVal(boolean v) implements Value {}
 ```
 
+\bigskip
+
+::: notes
+Den Interpreter leiten wir wie gewohnt vom Baustein der Vorstufe L-Var ab und überschreiben die relevanten Methoden: `exec()` und
+`eval()`. Für den neuen booleschen Wert brauchen wir auch einen Defaultwert, den wir in `defaultFor()` definieren.
+
+Für jedes neue Statement im AST müssen wir einen weiteren Zweig in `exec()` einbauen, und für jede neue Expression müssen wir
+einen Fall in `eval()` ergänzen.
+:::
+
 ```java
 public class InterpreterLif extends InterpreterLvar {
-
     @Override
     protected void exec(Stmt stmt) {
         switch (stmt) {
-            case IfStmt(var cond, var thenbranch, var elsebranch) ->
-                exec(isTruthy(eval(cond)) ? thenbranch : elsebranch);
-
-            case TimesStmt(var count, var index, var body) -> {
-                int steps = asInt(eval(count));
-
-                for (int i = 0; i < steps; i++) {
-                    env = new Env(env);
-                    env.define(index, new IntVal(i));
-                    body.forEach(this::exec);
-                    env = env.parent();
-                }
-            }
-
+            // ...
             default -> super.exec(stmt);
         }
     }
-
     @Override
     protected Value eval(Expr expr) {
         return switch (expr) {
-            case BoolLiteral(var v) -> new BoolVal(v);
-            case LessThanExpr(var l, var r) -> {
-                int a = asInt(eval(l));
-                int b = asInt(eval(r));
-                return new BoolVal(a < b);
-            }
             // ...
-
             default -> super.eval(expr);
         };
     }
-
-
 
     @Override
     protected Value defaultFor(Type t) {
         if (t == BOOL) return new BoolVal(false);
         return super.defaultFor(t);
     }
-
-    protected boolean isTruthy(Value v) {
-        return switch (v) {
-            case IntVal val -> val.v() != 0;
-            case BoolVal val -> val.v();
-            case UnitVal _ -> false;
-            default -> true;
-        };
-    }
 }
 ```
 
-TODO: Aufsplitten: - eval() und defaultFor(), - exec() mit if/else und isTruthy(), - exec() mit times
+# L-IF: Interpretation der Verzweigung
 
+::: notes
+Das `IfStmt` soll nun im Interpreter ausgeführt werden.
+:::
 
-Hinweis: Wir leiten den Interpreter von der vorigen Sprachstufe L-Var ab und ergänzen die neuen Fälle.
-
-Hinweis: Hier sind nur einige Beispiele gezeigt ...
-
-
-
-
-
-
----
-
-# Erinnerung L-Int / L-Expr: Nur Ausdrücke
-
-``` clojure
-(+ 1 (* 2 3))
-(/ (- 10 4) 2)
+```java
+    case IfStmt(var cond, var thenbranch, var elsebranch) ->
+        exec(isTruthy(eval(cond)) ? thenbranch : elsebranch);
 ```
+
+::: notes
+Dazu werten wir zuerst mit `eval()` die Bedingung aus. Dabei akzeptieren wir alle Werte und müssen sie noch in einen Wahrheitswert
+umrechnen. In Anlehnung an C gilt:
+
+- `true` ist wahr
+- `false` ist falsch
+- `0` ist falsch
+- andere Integerwerte als `0` sind wahr
+
+Wir können also die booleschen Werte direkt nutzen, und Integerwerte vergleichen wir einfach auf ungleich `0`.
+
+Alle anderen Werte gelten als "wahr" - noch kennt unsere `Value`-Hierarchie nur `IntVal` und `BoolVal`.
+In L-Class kommen hier Klassenwerte hinzu, die wir als "wahr" bewerten im booleschen Kontext.
+
+Damit können wir entscheiden, welchen der beiden Zweige wir betreten: Wenn die Bedingung wahr ist, dann den `thenBranch`, sonst den
+`elseBranch`. Erinnerung: Der `elseBranch` ist selbst ein `BlockStmt`-Knoten im AST, der gegebenenfalls eine leere Liste mit Statements enthält - die Behandlung des optionalen `else`
+ist auf diesem Weg transparent und ohne Sonderbehandlung möglich.
+:::
 
 \bigskip
 
-::: slides
-Bisher: reine Arithmetik, nur Expressions, kein Zustand
-:::
-
-::: notes
-Bisher hatten wir in L-Int und darauf aufbauend in L-Expr nur Integerwerte und
-arithmetische Operationen betrachtet. Wir können damit prima Taschenrechner spielen,
-aber für ernsthafte Programme fehlen uns noch Variablen und Blöcke (L-Var),
-Kontrollstrukturen (L-If) und Funktionen (L-Fun) ...
-:::
-
-# L-Var: Variablen definieren
-
-``` clojure
-(def x : int 10)
-(+ x 5)
-
-(def y : int)  ;; Defaultwert!
-```
-
-\bigskip
-
-::: slides
-**Neue Idee**: Namen binden Werte
-:::
-
-::::: notes
-Variablen haben einen **Namen**, einen **Typ** und einen **Wert**. Variablen sind
-nach ihrer Definition über ihren Namen zugreifbar (sofern "sichtbar", vgl.
-Scope-Diskussion weiter unten). In Lispy *können* Variablen bereits bei der
-**Definition initialisiert** werden.
-
-Die `def`-Form definiert Variablen in Lispy.
-
-Variablen führen **Zustand** im Programm ein. In L-Int und L-Expr waren wir
-zustandslos, wir mussten uns nichts merken und einfach nur den aktuellen
-arithmetischen Ausdruck auswerten. Mit Variablen haben wir Zustand: Wir definieren
-die Variable an einer (beliebigen) Stelle im Programm, und können später (unter
-bestimmten Bedingungen - "Sichtbarkeit", "Scopes") wieder darauf zugreifen.
-
-Zur Laufzeit müssen Variablen deshalb geeignet im Speicher abgelegt werden. Der Name
-der Variablen ist für den Compiler eine Art "Adresse" für den Zugriff auf den
-korrekten Speicherort. Wir werden darüber im Interpreter noch einmal sprechen und
-"Environments" anlegen.
-
-Im Beispiel definieren wir in unserem Lispy-Dialekt L-Var eine Variable `x` vom Typ
-`int` und initialisieren sie mit dem Wert `5`. Dabei bedeutet der Typ `int` in L-Var
-offensichtlich Integerwerte. Wenn wir später auf diese Variable lesend zugreifen,
-können wir diesen Wert abrufen. Die Variable `y` wird nicht explizit initialisiert
-und bekommt zur Laufzeit (im Interpreter) einen **Defaultwert** passend zu ihrem
-Typ.
-
-::: tip
-## Exkurs: Statische vs. dynamische Typisierung
-
-Nicht in allen Sprachen ist der Typ direkt in der konkreten Syntax sichtbar.
-
-In vielen **statisch typisierten** Sprachen muss man ihn explizit angeben, etwa in
-Java. Es gibt aber auch statisch typisierte Sprachen, die sehr elegante Programme
-erlauben fast ohne explizite Typangaben, beispielsweise Haskell. Dies funktioniert
-dort über mächtige Typ-Inferenz-Systeme. (Wir werden uns später im Semester die
-Typ-Prüfung (*type checking*) ansehen, quasi der kleine Bruder oder die einfache
-Vorstufe für echte Typ-Inferenz (*type inference*).) "Statisch typisiert" bedeutet
-dabei, dass der Typ eines Names im Laufe des Programms fest ist.
-
-In **dynamisch typisierten** Sprachen kann der Typ eines Bezeichners im Laufe des
-Programms wechseln (deshalb "dynamisch"). Hier sieht man den Typ in der konkreten
-Syntax in der Regel nicht, vgl. Python oder Ruby oder PHP.
-
-Unser Lispy in der Vorlesung ist wie das (Mini-) C++ in der Übung statisch
-typisiert.
-:::
-
-::: important
-## Exkurs: Variablendefinition als Statement
-
-Bisher hatten wir nur **Ausdrücke** (*expressions*) betrachtet. Alles in L-Int und
-L-Expr ergab einen Wert, d.h. alle Programme in L-Int und L-Expr wurden durch
-Ausdrücke gebildet.
-
-**Welchen Wert hat eine Variablendefinition?**
-
-In Lispy wie in vielen anderen Sprachen ergibt die Variablendefinition bei der
-Auswertung keinen Wert. Zudem verändert sie den Zustand des Programms, weshalb man
-eine Variablendefinition auch **Anweisung** (*statement*) nennt.
-
-Wir führen also in L-Var nun Statements zu den Expressions von L-Int und L-Expr
-hinzu.
-:::
-:::::
-
-# L-Var: KEINE Zuweisung an Variablen
-
-In Lispy (im Gegensatz zu C++) können Variablen **NICHT** verändert werden.
-
-::::: notes
-::: tip
-## Exkurs: Mutable vs. immutable Bezeichner
-
-Nicht in allen Sprachen ist der Wert und damit der Zustand von Variablen
-veränderbar.
-
-Viele Sprachen arbeiten mit **veränderbaren Variablen**, auch *mutable variables*
-genannt. Java, Python und viele andere fallen in diese Kategorie. Das Arbeiten mit
-einem veränderlichen Zustand fühlt sich oft angenehm an, kann aber bei komplexeren
-Programmen schnell zu Problemen führen. Insbesondere bei paralleler Programmierung
-läuft man sehr schnell in komplexe Synchronisationsaufgaben.
-
-In der **funktionalen Programmierung** arbeitet man häufig mit *immutable state*.
-Variablen können in Haskell (wie auch in der Mathematik) nicht mehr verändert
-werden, wenn sie einmal gesetzt wurden. Dies erlaubt klare und elegante
-Formulierungen, die an mathematische Notation erinnern können.
-
-In C++ führt die dynamische Speicherverwaltung in Kombination mit veränderlichen
-Variablen schnell zu interessanten Problemen. Moderne Sprachen wie Rust versuchen
-dies zu lösen, indem sie per Default Variablen als *immutable* betrachten (wenn man
-veränderliche Variablen möchte, muss man dies explizit deklarieren). Zusätzlich gibt
-es komplexe Modelle, um die Ownership einer Variablen exakt zu bestimmen (*borrow
-checker*).
-
-**In unserem (Mini-) C++ in der Übung werden wir Pointer und dynamische
-Speicherverwaltung nicht betrachten.**
-:::
-
-::: important
-## Exkurs: Zuweisungen als Expression
-
-Es gibt Sprachen wie C oder C++, wo eine Zuweisung als Expression behandelt wird.
-Damit erschließt sich eine komplett neue und faszinierende Welt von potentiellen
-Fehlern:
-
-``` c
-int i;
-if (i=0) {...}
-```
-
-wäre ein gültiges Programm in C/C++! Beim Auswerten der Bedingung im `if` wird eine
-Zuweisung durchgeführt, das Ergebnis in C/C++ ist der zugewiesene Wert. Da in C/C++
-zudem Integer im booleschen Kontext ausgewertet werden dürfen (`0` wirkt wie
-`false`), würde der Bedingungsteil dieses `if` nie ausgeführt und `i` zudem auf `0`
-gesetzt. ... Fehler dieser Art findet man in der Regel nur sehr schlecht!
-
-**Wir werden in unserem Mini-C++ davon abweichen: Wir werden (a) Zuweisungen
-erlauben, und (b) Zuweisungen abweichend von C++ als Statements behandeln.**
-:::
-:::::
-
-# L-Var: "let" mit Scopes
-
-::::: columns
-::: column
-``` clojure
-(def x : int 1)
-(let ((a : int 2)
-      (b : int 3))
-  (+ a b)
-  (+ x b))
-```
-:::
-
-::: column
-    +----------------------+
-    |     GLOBAL SCOPE     |
-    +----------------------+
-    | symbols = [x : int]  |
-    +----------------------+
-               ^
-               |
-               |
-    +----------------------+
-    |     LOCAL SCOPE      |
-    +----------------------+
-    | symbols = [a : int,  |
-    |            b : int]  |
-    +----------------------+
-:::
-:::::
-
-\bigskip
-
-::: slides
-**Neue Idee**: Verschachtelung und Shadowing werden wichtig
-:::
-
-:::: notes
-Die `let`-Form führt neue **lokale Variablen** ein und spannt gleichzeitig einen
-neuen **Block (Scope)** auf. Scopes sind Sichtbarkeitsbereiche für Bezeichner.
-
-Die Namen im **lokalen Scope** sind vom umgebenden (hier globalen) Scope aus nicht
-sichtbar. Andersherum sind die Namen aus dem umgebenden Scope im lokalen Scope
-sichtbar (rekursiv bis hoch zum globalen Scope).
-
-::: important
-## Exkurs: Scopes und Name Spaces
-
-**Def.:** Unter dem *Gültigkeitsbereich* (Sichtbarkeitsbereich, Scope) eines
-Bezeichners versteht man den Programmabschnitt, in dem der Bezeichner sichtbar und
-nutzbar ist. Das ist oft der kleinste umgebende Block, außer darin enthaltene
-Scopes, die ein eigenes Element dieses Namens benutzen.
-
-Scopes sind fast immer hierarchisch angeordnet.
-
-**Def.:** Unter einem *Namensraum* (name space) versteht man die Menge der zu einem
-Zeitpunkt sichtbaren Bezeichner.
-
-Es gibt Sprachen, in denen man eigene Namensräume explizit definieren kann (z.B.
-C++).
-
-Vorsicht: Diese Begriffe werden nicht immer gleich definiert und auch gerne
-verwechselt.
-:::
-
-Im obigen Beispiel ist `x` eine **globale** Variable, die im gesamten Programm
-sichtbar ist. Dagegen sind `a` und `b` **lokale** Variablen, deren
-Gültigkeitsbereich sich auf den Körper der `let`-Form beschränkt. D.h. im Inneren
-der `let`-Form ist `(+ a b)` erlaubt - außerhalb nicht, weil dort `a` und `b` nicht
-existieren. `x` ist dagegen auch in dem durch die `let`-Form aufgespannten Scope
-sichtbar: Wir finden `x` nicht direkt im **lokalen Scope** der `let`-Form, aber im
-umgebenden Scope (hier der **globale Scope**).
-
-In Java würde das Snippet ungefähr so aussehen:
-
-``` java
-int x = 1;
-{
-    int a = 2;
-    int b = 3;
-    a + b;
-    x + b;
-}
-```
-
-Auf diesem Wege könnte man auch **Shadowing** erzeugen: Man könnte im globalen Scope
-eine Variable `x` definieren, und dann im lokalen Scope erneut eine Variable `x`
-anlegen. Wenn man im lokalen Scope ist, verdeckt diese lokale Variable `x` die
-globale Variable `x`:
-
-``` clojure
-(def x : int 1)
-(let ((x : int 2))
-  (let ((x : int 3))
-    (+ x 2)))
-```
-
-Hier sollte das globale `x` in der Addition im innersten Block nicht genutzt werden,
-d.h. Ergebnis sollte nicht vom globalen `x` abhängen. Im ersten `let`-Block wird ein
-lokales `x` eingeführt und mit `2` initialisiert, und dann wird im zweiten
-`let`-Block noch einmal eine neue (überdeckende) lokale Variable `x` mit dem Wert
-`3` eingeführt. Für das Ergebnis sollte diese letzte (innere) Definition genutzt
-werden, da die Addition in diesem Scope stattfindet.
-
-Scopes können nahezu beliebig ineinander verschachtelt werden.
-::::
-
-# L-Var: Konkrete Grammatik
-
-::: notes
-Wir bauen auf L-Int und L-Expr auf und ergänzen L-Var. Im Stil von [@Siek2023python]
-sind über den Trennern `---` die bisherigen Regeln für die konkrete Syntax (L-Int,
-L-Expr) angegeben. Danach folgen die neuen Regeln für L-Var:
-:::
-
-``` ebnf
-eform  ::= '(' '+' eform eform+ ')' | '(' '-' eform eform+ ')' | INT
-INT    ::= [0-9]+
----
-eform  ::= '(' '*' eform eform+ ')' | '(' '/' eform eform+ ')' | '(' '-' eform ')'
----
-
-eform  ::= ID
-sform  ::= eform
-         | '(' 'def' ID ':' type eform? ')'
-         | '(' 'let' '(' ltBdg* ')' sform+ ')'
-ltBdg  ::= '(' ID ':' type eform? ')
-type   ::= 'int'
-ID     ::= [a-zA-Z][a-zA-Z_0-9]*
-
-lvar   ::= sform* EOF
-```
-
-::: notes
-Mit L-Var ergänzen wir eine neue Expression in der `eform`: lesender Zugriff auf
-eine Variable. D.h. ein Variablenname (hier als `ID`) stellt für sich eine
-Expression dar.
-
-Zusätzlich haben wir aber nun auch Statements: Variablendefinition und `let` mit
-lokalen Bindungen und einem lokalen Scope.
-
-Außerdem taucht zum ersten Mal ein expliziter Typ auf: Integerwerte werden mit dem
-Typnamen `int` bezeichnet.
-
-Unser Programm besteht ab jetzt aus einer Menge von Statements, d.h. wir betrachten
-Listen von `sform`, also *Sequenzen von Statements*. Expressions (`eform`) sind
-i.d.R. **Teile** von Statements (`sform`).
-
-Diese Definition wird uns zur Laufzeit im Interpreter noch etwas Kopfzerbrechen
-bereiten: Was genau liefert ein Programm zurück?
-:::
-
-::: notes
-# L-Var: Abstrakte Syntax (AST)
-:::
-
-::: slides
-# L-Var: Abstrakte Syntax (AST, Teil 1/2)
-:::
-
-::: notes
-Im Stil von [@Siek2023python] sind über den Trennern `---` die bisherigen Regeln für
-die abstrakte Syntax (L-Int, L-Expr) angegeben. Danach folgen die neuen Regeln für
-L-Var:
-:::
-
-``` ebnf
-Expr = IntLiteral(Int) | AddExpr(Expr, Expr) | SubExpr(Expr, Expr)
----
-Expr = MulExpr(Expr, Expr) | DivExpr(Expr, Expr)
----
-
-Expr = VarExpr(String)
-Stmt = ExprStmt(Expr)
-     | VarDecl(String, Type, Expr?)
-     | BlockStmt([Stmt])
-Type = IntType
-
-Lvar = [Stmt]
-```
-
-::: notes
-Die Expressions bekommen eine neue `VarExpr` für den lesenden Zugriff auf
-Variablennamen.
-
-Die Statements sind komplett neu und modellieren die Variablendeklaration und das
-`BlockStmt` für die `let`-Form mit Scopes sowie der "Cast" einer Expression in ein
-Statement.
-
-Das lässt sich wie bereits bei L-Int und L-Expr in die entsprechenden AST-Klassen
-übersetzen:
-:::
-
-::: slides
-# L-Var: Abstrakte Syntax (AST, Teil 2/2)
-:::
-
-``` java
-public interface Expr {}
-public interface Stmt {}
-```
-
-::: notes
-Wir haben einen neuen Obertyp `Stmt` zur Repräsentation von Statements:
-`interface Stmt`.
-
-Die bisherigen Klassen aus L-Int und L-Expr gelten weiterhin:
-
-``` java
-public record IntLiteral(int value) implements Expr {}
-public record AddExpr(Expr left, Expr right) implements Expr {}
-public record SubExpr(Expr left, Expr right) implements Expr {}
-
-public record MulExpr(Expr left, Expr right) implements Expr {}
-public record DivExpr(Expr left, Expr right) implements Expr {}
-```
-
-Dazu kommen nun die neuen Klassen für L-Var:
-:::
-
-``` java
-public record VarExpr(String name) implements Expr {}
-
-public record VarDecl(String name, Type type, Optional<Expr> init) implements Stmt {}
-public record ExprStmt(Expr expr) implements Stmt {}
-public record BlockStmt(List<Stmt> stmts) implements Stmt {}
-```
-
-\bigskip
-
-::: notes
-Zur Repräsentation der Typen brauchen wir noch ein Interface `Type` und ein
-initiales Enum `BuiltinType` o.ä. zur Repräsentation der eingebauten Typen, etwa so:
-:::
-
-``` java
-public interface Type { String name(); }
-enum BuiltinType implements Type { INT }
-```
-
-:::: notes
-Damit lassen sich dann die neuen Features aus L-Var im AST modellieren:
-
--   `VarExpr` - Lesen einer Variable
--   `VarDecl` - Einführung/Binden einer Variable
--   `BlockStmt` - Scope für mehrere Statements (aus der `let`-mit-Scopes-Form)
-
-::: tip
-## Exkurs: Definitionen und Deklarationen von Bezeichnern
-
-In der Literatur wird teilweise zwischen **Deklaration** und **Definition**
-unterschieden.
-
-**Def.:** Die **Definition** eines (bisher nicht existenten) Bezeichners in einem
-Programm generiert einen neuen Bezeichner und legt für ihn seinem Typ entsprechend
-Speicherplatz an.
-
-**Def.:** Unter der **Deklaration** eines (bereits existierenden) Bezeichners
-verstehen wir seine Bekanntmachung, damit er benutzt werden kann. Er ist oft in
-einem anderen Scope definiert und bekommt dort Speicherplatz zugeteilt.
-
-Insbesondere werden Typen *deklariert*. Hier gibt es in der Regel gar keine
-Speicherplatzzuweisung.
-
-Ein Bezeichner kann in C/C++ beliebig oft deklariert werden, während er in einem
-Programm nur einmal definiert werden kann. Oft wird bei der Deklarationen eines
-Elements sein Namensraum mit angegeben. Wir werden in unserem Mini-C++ zur
-Vereinfachung diese Feinheit nicht ausnutzen.
-
-**Vorsicht**: Die Begriffe werden oft auch anders verwendet, beispielsweise findet
-sich in der Java-Literatur der Begriff *Deklaration* anstelle von *Definition*.
-
-**Wir folgen in Lispy diesem unscharfen Sprachgebrauch: `def` in der konkreten
-Syntax kommt von "Definieren einer Variablen", in der abstrakten Syntax nutzen wir
-dafür dann aber `VarDecl` von "Deklarieren einer Variablen".**
-:::
-::::
-
-# Implementierungsdetails: ANTLR-Grammatik L-Var
-
-::: notes
-Konkrete ANTLR-Grammatik (Ausschnitte):
-:::
-
-``` antlr
-grammar Lispy;
-
-lvar        : sform* EOF ;
-lexpr       : eform EOF ;
-
-sform       : exprStmt | varDecl | letStmt ;
-eform       : ...
-
-exprStmt    : eform ;
-varDecl     : '(' 'def' ID ':' type eform? ')' ;
-letStmt     : ...
-...
-
-type        : 'int' ;
-...
-```
-
-::: notes
-Hier ist ein Teil der ANTLR-Grammatik für L-Var, resultierend aus der konkreten
-Grammatik, gezeigt.
-
-Wir verwenden für L-Var die bereits für L-Expr erstellte Grammatik `Lispy.g4` weiter
-und ergänzen nur die neuen Regeln.
-
-Per Konvention ist die erste Regel die Startregel, hier wäre das
-`lvar : sform* EOF ;`. Aber man kann auf dem von ANTLR generierten Parser auch
-andere Regeln aufrufen. Deshalb bleibt die alte Startregel aus L-Expr
-`lexpr : eform EOF ;` mit drin, wodurch unser Tooling auf L-Expr-Ebene weiterhin
-funktioniert (insbesondere der AST-Builder).
-
-Wie in der konkreten Grammatik bereits angemerkt, besteht ein L-Var-Programm aus
-einer Liste von `sform`-Forms, also einer Sequenz von Statements. Die `eform`-Formen
-sind Teil von `sform`-Formen, insbesondere gibt es in Lispy die Regel
-`exprStmt : eform ;` - eine Expression kann überall verwendet werden, wo ein
-Statement erwartet wird. Dies ist nicht in allen Sprachen so, insbesondere ist in
-C++ eine Expression erst dann ein Statement, wenn sie von einem Semikolon
-abgeschlossen wird.
-
-Ansonsten werden wie gewohnt die Regeln aus der konkreten Syntax in die
-ANTLR-Grammatik übersetzt. Dabei ist es hilfreich, für die Regeln und die Labels auf
-"sprechende" Namen zu achten. Dies unterstützt die Lesbarkeit der Grammatik, und da
-zu jeder Regel und jedem Label eine `visitXYZ()`-Methode generiert wird, erleichtert
-uns das auch das Zurechtfinden im AST-Builder.
-:::
-
-# Implementierungsdetails: AST-Builder L-Var
-
-::: notes
-Wir hatten für `Lispy.g4` auf dem L-Expr-Level bereits einen Visitor zum Bauen des
-AST aus dem ANTLR-Parse-Tree definiert:
-`class LispyAstBuilderLexpr extends LispyBaseVisitor<Object>`.
-
-Wir ergänzen diese Grammatik nun mit einer neuen Startregel und den für Lispy L-Var
-notwendigen neuen Regeln für die konkrete Syntax. Damit funktioniert der
-`LispyAstBuilderLexpr` immer noch (so lange wir nicht benutzte Regeln umbenennen
-oder relevante Elemente in den L-Expr-Regeln ändern o.ä.).
-
-In L-Var generiert ANTLR nun für die neuen Regeln und Labels entsprechende
-zusätzliche `visitXYZ()`-Methoden und bietet in `LispyBaseVisitor` die
-Defaultimplementierung an. Das nutzen wir aus und leiten den Visitor für L-Var
-einfach vom Visitor für L-Expr ab und ergänzen die notwendigen Implementierungen
-beispielsweise für `exprStmt`, `varDecl`, `letStmt`:
-:::
-
-``` java
-public class LispyAstBuilderLvar extends LispyAstBuilderLexpr {
-    @Override
-    public List<Stmt> visitLvar(LvarContext ctx) {
-        return ctx.sform().stream().map(this::visit).map(this::asStmt).toList();
-    }
-    @Override
-    public Expr visitVarExpr(VarExprContext ctx) {
-        return new VarExpr(ctx.ID().getText());
-    }
-    @Override
-    public Stmt visitExprStmt(ExprStmtContext ctx) {
-        Expr expr = asExpr(visit(ctx.eform()));
-        return new ExprStmt(expr);
-    }
-    @Override
-    public Type visitType(TypeContext ctx) {
-        if (ctx.getText().equals("int")) return BuiltinType.INT;
-        throw new RuntimeException("'int' type expected");
-    }
-...
+```java
+protected boolean isTruthy(Value v) {
+    return switch (v) {
+        case IntVal val -> val.v() != 0;
+        case BoolVal val -> val.v();
+        default -> true;
+    };
 }
 ```
 
 ::: notes
-Die Hilfsmethode `Stmt asStmt(Object o)` (nicht gezeigt) ist analog zur Hilfsmethode
-`Expr asExpr(Object o)` in L-Expr aufgebaut. Sie prüft, ob das übergebene Objekt ein
-`Stmt` ist und casted es dann zu diesem Typ um. Anderenfalls wird eine Exception
-geworfen.
+::: tip
+Hier könnte man natürlich auch einfordern, dass die Bedingung im `IfStmt` zu einem booleschen Wert evaluiert. Das müsste dann
+der Typchecker separat prüfen.
 :::
+:::
+
+# L-IF: Interpretation von Schleifen
+
+```java
+    case TimesStmt(var count, var index, var body) -> {
+        int steps = asInt(eval(count));
+
+        for (int i = 0; i < steps; i++) {
+            env = new Env(env);
+            env.define(index, new IntVal(i));
+            body.forEach(this::exec);
+            env = env.parent();
+        }
+    }
+```
+
+::: notes
+Schleifen drücken wir in L-If mit `times` aus. Der Ausdruck für den Zähler müssen wir evaluieren, und hier muss der Typechecker
+prüfen, dass der Ausdruck tatsächlich einen Integerwert ergibt.
+
+Da wir keine Zuweisung haben, legen wir in jedem Schritt ein neues lokales Environment an und binden darin eine neue Zählervariable mit dem aktuellen Wert des Zählers, den
+wir in unserer Hostsprache hochzählen (in Java haben wir natürlich eine Zuweisung). Die Zählervariable
+ist implizit vom Typ `int`, und der Typechecker hat geprüft, dass die Variable von den Statements in der Schleife auch korrekt benutzt wird.
+
+Dann können wir in dem lokalen Environment alle Statements der Schleife ausführen. Am Ende eines jeden Durchlaufs setzen wir das Environment wieder zurück - eine Schleife bildet also
+analog zum `let` einen lokalen Scope, und jeder Durchlauf ist ein eigener neuer lokaler Scope! Die einzelnen Durchläufe bekommen also nicht voneinander mit, das ist die übliche Semantik in Sprachen wie C++ oder Java.
+:::
+
+
 
 # Wrap-up
+
+TODO
 
 -   L-Var: Variablen, Scopes und **Zustand**
     -   **Expressions** (liefern Wert)
@@ -809,17 +446,14 @@ geworfen.
     -   `let`: neue **lokale Variablen** mit eigenem lokalem Scope
 
 ::: readings
-
-Nystrom "Crafting Interpreters": Chapt. 9 "Control Flow"
-Siek "Essentials of Compilation (Python-Edition)": Chapt. 5 "Booleans and Conditionals", Chapt. 6 "Loops and Dataflow Analysis"
-
-
-In [@Nystrom2021] kann man in Kapitel 8 "Statements and State" nachlesen. Auch die
-Darstellung im [@Siek2023python] in Kapitel 2 "Integers and Variables" ist sehr
+In [@Nystrom2021] kann man in Kapitel 9 "Control Flow" nachlesen. Auch die
+Darstellungen im [@Siek2023python] in Kapitel 5 "Booleans and Conditionals" und Kapitel 6 "Loops and Dataflow Analysis"  sind sehr
 hilfreich.
 :::
 
 ::: outcomes
+TODO
+
 -   k1: Ich kann die Begriffe *Expression*, *Statement*, *Scope* und *Variable*
     definieren.
 -   k2: Ich kann erläutern, wie Scopes die Sichtbarkeit von Variablen beeinflussen
@@ -833,6 +467,8 @@ hilfreich.
 :::
 
 ::: challenges
+TODO
+
 **Statements vs. Expressions**
 
 1.  Geben Sie für den folgenden Lispy-Code in **L-Var**-Syntax eine AST-Struktur an:
