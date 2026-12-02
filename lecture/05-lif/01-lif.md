@@ -34,7 +34,8 @@ Typen besitzen.
 Bisher kennen wir in Lispy nur einfache arithmetische Ausdrücke und (seit L-Var)
 Variablen und Scopes. Mit L-If kommen nun weitere nützliche Features hinzu: Wir
 führen boolesche Werte (`true`, `false`) ein und können Ausdrücke vergleichen.
-Zusätzlich führen wir Kontrollstrukturen `if`/`else` und Schleifen mit `times` ein.
+Zusätzlich führen wir Kontrollstrukturen wie Verzweigung mit `if`/`else` und
+Schleifen mit `times` ein.
 :::
 
 ``` clojure
@@ -58,7 +59,7 @@ Operanden `==` und `!=` jeweils zwei Operanden desselben Typs akzeptieren, hier 
 zwei `int`- oder zwei `bool`-Werte. Das Ergebnis ist jeweils `bool`.
 :::
 
-# L-If: Kontrollstrukturen und Schleifen
+# L-If: Kontrollstrukturen: Verzweigung und Schleifen
 
 ::: notes
 Da wir nun boolesche Werte haben, können wir auch Verzweigungen wie `if`/`else`

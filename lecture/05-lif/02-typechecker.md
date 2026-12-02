@@ -182,7 +182,7 @@ Der Kontext $\Gamma$ entspricht hier konzeptionell den Informationen über Bindu
 die unser Nameresolver bereitstellt. Der Typechecker wird auf genau diese
 Information in `sema.decls` zugreifen.
 
-Und für die Kontrollstruktur `if`/`else`:
+Und für die Verzweigung mit `if`/`else`:
 
 $$\frac{
 \Gamma \vdash e : \texttt{bool}
