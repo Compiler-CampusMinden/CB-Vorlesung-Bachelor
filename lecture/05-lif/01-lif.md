@@ -146,7 +146,6 @@ Interpreter gar keine `for`-Schleifen kennen muss. Das ist ein Beispiel für
 
 ::: notes
 Wie immer ergänzen wir die bisherige konkrete Syntax mit den neuen Regeln:
-:::
 
 ``` ebnf
 eform ::= '(' '+' eform eform+ ')' | '(' '-' eform eform+ ')' | INT
@@ -173,6 +172,30 @@ type  ::= 'bool'
 
 lif   ::= sform* EOF
 ```
+:::
+
+::: slides
+``` ebnf
+...
+sform ::= eform
+        | '(' 'def' ID ':' type eform? ')'
+        | '(' 'let' '(' ltBdg* ')' sform+ ')'
+ltBdg ::= '(' ID ':' type eform? ')'
+type  ::= 'int'
+ID    ::= [a-zA-Z][a-zA-Z_0-9]*
+---
+
+eform ::= 'true' | 'false'
+eform ::= '(' '<' eform eform ')' | '(' '>' eform eform ')'
+        | '(' '==' eform eform ')' | '(' '!=' eform eform ')'
+sform ::= '(' 'if' eform sform+ elseb? ')'
+        | '(' 'times' eform '(' ID ')'  sform+ ')'
+elseb ::= '(' 'else' sform+ ')'
+type  ::= 'bool'
+
+lif   ::= sform* EOF
+```
+:::
 
 :::: notes
 Wir führen hier den Typ `bool` ein. Als Werte erlauben wir die Literale `true` und
@@ -315,7 +338,7 @@ den nachfolgenden Bausteinen die Sonderbehandlung.
 ::: notes
 Wir leiten den Nameresolver von der vorigen Sprachstufe L-Var ab und ergänzen die
 neuen Fälle (Auswahl):
-:::
+
 
 ``` java
 public class NameResolverLif extends NameResolverLvar {
@@ -344,6 +367,31 @@ public class NameResolverLif extends NameResolverLvar {
     }
 }
 ```
+:::
+
+::: slides
+``` java
+public class NameResolverLif extends NameResolverLvar {
+    @Override protected void resolve(Stmt stmt) {
+        sema.symbols.put(stmt, scope);
+
+        switch (stmt) {
+            case IfStmt(var cond, var thenbranch, var elsebranch) -> {
+                resolve(cond);  resolve(thenbranch);  resolve(elsebranch);
+            }
+            // ...
+            default -> super.resolve(stmt);
+        }
+    }
+    @Override protected void resolve(Expr expr) {
+        switch (expr) {
+            // ...
+            default -> super.resolve(expr);
+        }
+    }
+}
+```
+:::
 
 ::: notes
 Die neuen Statements müssen in `resolve(Stmt)` eingebaut werden, die neuen
@@ -382,7 +430,7 @@ definieren.
 
 Für jedes neue Statement im AST müssen wir einen weiteren Zweig in `exec()`
 einbauen, und für jede neue Expression müssen wir einen Fall in `eval()` ergänzen.
-:::
+
 
 ``` java
 public class InterpreterLif extends InterpreterLvar {
@@ -408,6 +456,24 @@ public class InterpreterLif extends InterpreterLvar {
     }
 }
 ```
+:::
+
+::: slides
+
+``` java
+public class InterpreterLif extends InterpreterLvar {
+    @Override protected void exec(Stmt stmt) { /* ... */ }
+    @Override protected Value eval(Expr expr) { /* ... */ }
+
+    @Override
+    protected Value defaultFor(Type t) {
+        if (t == BOOL) return new BoolVal(false);
+        return super.defaultFor(t);
+    }
+}
+```
+
+:::
 
 # L-If: Interpretation der Verzweigung
 
@@ -528,26 +594,28 @@ Environments in einem `try`/`finally` passieren:
 
 # Wrap-up
 
--   `true` und `false` sind Literale vom Typ `bool`
--   Vergleiche liefern boolesche Werte; die Typregeln legen zulässige Operanden fest
+- **Expression**:
+  -   `true` und `false` sind Literale vom Typ `bool`
+  -   Vergleiche liefern boolesche Werte; die Typregeln legen zulässige Operanden fest
 
 \smallskip
 
--   `if` und `times` sind Statements
--   Fehlender `else`-Zweig: im AST als leeres `BlockStmt`
--   `times` bindet pro Durchlauf neue `int`-Zählvariable in lokalem Environment
+- **Statements**:
+  -   `if` und `times` sind Statements
+  -   Fehlender `else`-Zweig: im AST als leeres `BlockStmt`
+  -   `times` bindet pro Durchlauf neue `int`-Zählvariable in lokalem Environment
 
 \smallskip
 
--   AST-Builder, Nameresolver, Interpreter: ableiten und ergänzen
+-   **AST-Builder, Nameresolver, Interpreter: ableiten und ergänzen**
 
-\smallskip
+\bigskip
 
--   Ausblick: Typechecker prüft Typregeln (Bedingungen, Vergleiche, Schleifenzähler)
+-   **Ausblick**: Typechecker prüft Typregeln (Bedingungen, Vergleiche, Schleifenzähler)
 
 ::: readings
 In [@Nystrom2021] kann man in Kapitel 9 "Control Flow" nachlesen. Auch die
-Darstellungen im [@Siek2023python] in Kapitel 5 "Booleans and Conditionals" und
+Darstellungen in [@Siek2023python] in Kapitel 5 "Booleans and Conditionals" und
 Kapitel 6 "Loops and Dataflow Analysis" sind sehr hilfreich.
 :::
 

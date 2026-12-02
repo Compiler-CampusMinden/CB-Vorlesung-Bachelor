@@ -43,6 +43,7 @@ Was passiert bei `true + 1`?
 :::
 
 \bigskip
+\bigskip
 
 ::: notes
 Bis L-Var war jeder Ausdruck ganzzahlig. Mit L-If kommen Booleans hinzu. Damit
@@ -70,10 +71,10 @@ die Typen seiner Ausdrücke.
 Der Typechecker ist eine Funktion zum Prüfen von Ausdrücken:
 :::
 
-$$\text{check}(e) = \tau
+$$\Gamma \vdash e : \tau
 \qquad
 \qquad
-\Gamma \vdash e : \tau$$
+\text{check}(e) = \tau$$
 
 ::: notes
 $\text{check}(e)$ ermittelt den Typ $\tau$ des Ausdrucks $e$ und liefert ihn zurück.
@@ -95,6 +96,9 @@ Falls nicht, wirft sie einen Fehler.
 :::
 
 \bigskip
+\bigskip
+\smallskip
+\pause
 
 ::: notes
 Damit lassen sich typische Regeln in Lispy formulieren (Auswahl):
@@ -105,7 +109,7 @@ $$\frac{
 \qquad
 \Gamma \vdash e_2 : \texttt{int}
 }{
-\Gamma \vdash (+ e_1 e_2) : \texttt{int}
+\Gamma \vdash (+\ e_1\ e_2) : \texttt{int}
 }
 \qquad
 \frac{
@@ -113,7 +117,7 @@ $$\frac{
 \qquad
 \Gamma \vdash e_2 : \texttt{int}
 }{
-\Gamma \vdash (- e_1 e_2) : \texttt{int}
+\Gamma \vdash (-\ e_1\ e_2) : \texttt{int}
 }$$
 
 ::: notes
@@ -121,14 +125,14 @@ Addition und Subtraktion sind (wie auch Multiplikation und Division, hier nicht
 gezeigt) für Integer-Ausdrücke zugelassen und liefern einen Integerwert zurück.
 :::
 
-\smallskip
+\bigskip
 
 $$\frac{
 \Gamma \vdash e_1 : \texttt{int}
 \qquad
 \Gamma \vdash e_2 : \texttt{int}
 }{
-\Gamma \vdash (< e_1 e_2) : \texttt{bool}
+\Gamma \vdash (<\ e_1\ e_2) : \texttt{bool}
 }
 \qquad
 \frac{
@@ -136,7 +140,7 @@ $$\frac{
 \qquad
 \Gamma \vdash e_2 : \texttt{int}
 }{
-\Gamma \vdash (> e_1 e_2) : \texttt{bool}
+\Gamma \vdash (>\ e_1\ e_2) : \texttt{bool}
 }$$
 
 ::: notes
@@ -144,14 +148,14 @@ Die Vergleichsoperatoren können auf Integer-Ausdrücke angewendet werden und li
 einen booleschen Wert.
 :::
 
-\smallskip
+\bigskip
 
 $$\frac{
 \Gamma \vdash e_1 : \tau
 \qquad
 \Gamma \vdash e_2 : \tau
 }{
-\Gamma \vdash (== e_1 e_2) : \texttt{bool}
+\Gamma \vdash (==\ e_1\ e_2) : \texttt{bool}
 }
 \qquad
 \frac{
@@ -159,7 +163,7 @@ $$\frac{
 \qquad
 \Gamma \vdash e_2 : \tau
 }{
-\Gamma \vdash (!= e_1 e_2) : \texttt{bool}
+\Gamma \vdash (!=\ e_1\ e_2) : \texttt{bool}
 }$$
 
 :::::: notes
@@ -271,8 +275,8 @@ linker und rechter Typ zusammenpassen:
 :::
 
 ``` cpp
-var x: int = true;  // Fehler
-x = false;          // Fehler
+int x = true;           // Fehler (C++)
+x = false;              // Fehler (C++)
 ```
 
 \bigskip
@@ -284,8 +288,8 @@ booleschen Kontext akzeptieren, so lange wir daraus sogenannte
 :::
 
 ``` cpp
-if (0) { ... }
-while (x) { ... }
+if (0) { ... }          // Truthiness in C++
+while (x) { ... }       // Truthiness in C++
 ```
 
 ::: notes
@@ -293,7 +297,7 @@ bzw. in unserem Lispy:
 :::
 
 ``` clojure
-(if 0 ...)
+(if 0 ...)              ;; Truthiness in Lispy
 ```
 
 ::: notes
@@ -362,7 +366,7 @@ sondern die vom Nameresolver berechneten Symboltabellen gezielt abfragen und in
 liefern das Sidetable-Objekt angereichert mit neuen Informationen wieder zurück.
 :::
 
-# Prüfen von Ausdrücken
+# Prüfen von Ausdrücken (Ausschnitt)
 
 ::: notes
 Nachfolgend ist `check(Expr)` in Ausschnitten dargestellt. Aus Gründen der
@@ -375,25 +379,20 @@ Typechecker müssen diese natürlich noch ergänzt werden, was als kleine Übung
 protected Type check(Expr expr) {
     Type type = switch (expr) {
             case IntLiteral _ -> INT;
-            case AddExpr(var l, var r) -> checkNumeric(l, r);
-
+            case AddExpr(var l, var r) -> {
+                Type t1 = check(l);  Type t2 = check(r);
+                if (t1 == INT && t2 == INT) yield INT;
+                throw new RuntimeException("unexpected type");
+            }
             case VarExpr e -> {
                 Stmt d = sema.decls.get(e).decl();
                 if (d instanceof VarDecl v) yield v.type();
                 throw new RuntimeException("variable expected");
             }
-
             default -> throw new RuntimeException("unexpected expression");
         };
-
     sema.types.put(expr, type);
     return type;
-}
-
-protected Type checkNumeric(Expr lhs, Expr rhs) {
-    Type t1 = check(lhs);  if(t1 != INT) throw new RuntimeException("numeric type expected");
-    Type t2 = check(rhs);  if(t2 != INT) throw new RuntimeException("numeric type expected");
-    return INT;
 }
 ```
 
@@ -429,7 +428,7 @@ diese Weise können wir später einfach wieder darauf zugreifen.
 **Der Side-Table ist in unserem Fall das gemeinsame Gedächtnis der Compiler-Pässe.**
 :::
 
-# Prüfen der Statements
+# Prüfen der Statements (Ausschnitt)
 
 ::: notes
 Nachfolgend ist `check(Stmt)` teilweise dargestellt. Aus Gründen der
@@ -444,6 +443,7 @@ Typechecker müssen diese natürlich noch ergänzt werden, was als kleine Übung
 
     switch (stmt) {
       case ExprStmt(var e) -> check(e);
+
       case BlockStmt(var s) -> s.forEach(this::check);
 
       case IfStmt(var cond, var thenbranch, var elsebranch) -> {
