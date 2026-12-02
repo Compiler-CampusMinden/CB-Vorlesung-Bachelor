@@ -187,11 +187,11 @@ Und für die Kontrollstruktur `if`/`else`:
 $$\frac{
 \Gamma \vdash e : \texttt{bool}
 \qquad
-\Gamma \vdash s_1\ \text{ok}
+\Gamma \vdash s_1 : \text{ok}
 \qquad
-\Gamma \vdash s_2\ \text{ok}
+\Gamma \vdash s_2 : \text{ok}
 }{
-\Gamma \vdash \texttt{if } e \texttt{ then } s_1 \texttt{ else } s_2\ \text{ok}
+\Gamma \vdash \texttt{(if } e\;\; s_1 \texttt{ (else } s_2 \texttt{))} : \text{ok}
 }$$
 
 Damit würden wir fordern: Die Bedingung muss vom Typ `bool` sein, und beide Zweige
@@ -208,11 +208,11 @@ es gilt für Lispy:
 $$\frac{
 \Gamma \vdash e : \text{ok}
 \qquad
-\Gamma \vdash s_1\ \text{ok}
+\Gamma \vdash s_1 : \text{ok}
 \qquad
-\Gamma \vdash s_2\ \text{ok}
+\Gamma \vdash s_2 : \text{ok}
 }{
-\Gamma \vdash \texttt{if } e \texttt{ then } s_1 \texttt{ else } s_2\ \text{ok}
+\Gamma \vdash \texttt{(if } e\;\; s_1 \texttt{ (else } s_2 \texttt{))} : \text{ok}
 }$$
 
 ::: tip
@@ -406,7 +406,7 @@ $$\frac{
 \qquad
 \Gamma \vdash e_2 : \texttt{int}
 }{
-\Gamma \vdash (+ e_1 e_2) : \texttt{int}
+\Gamma \vdash (+\ e_1\ e_2) : \texttt{int}
 }$$
 
 Entsprechend prüfen wir in `check()` für die `AddExpr` beide Operanden: Beide müssen
