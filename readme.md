@@ -56,6 +56,14 @@ Durchführung der Vorlesung als *Flipped Classroom* (Carsten) bzw. als *regulär
 Vorlesung* (BC). **Zugangsdaten Zoom siehe
 [ILIAS](https://www.hsbi.de/elearning/goto.php/crs/1702066)**.
 
+::: important
+## Tutorium
+
+-   Montag, 14:00 Uhr (online)
+-   Freitag, 09:45 Uhr (A80)
+-   Freitag, 11:30 Uhr (A80)
+:::
+
 ## Fahrplan
 
 | Monat    | Woche vom | Vorlesung (Mo)                                                                                                                                                                                                              | Praktikum (Mi)                                                               | Edmonton/Minden-Meetings                                           |
