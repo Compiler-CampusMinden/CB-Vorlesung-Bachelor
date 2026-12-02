@@ -4,39 +4,21 @@ title: "L-If: Überblick, Syntax und AST"
 ---
 
 ::: tldr
-TODO
+L-If erweitert Lispy um boolesche Werte, Vergleiche, Verzweigungen und die Schleife `times`.
 
-In L-Var erweitern wir Lispy um Variablen und führen damit erstmals **Zustand** in
-unsere Programme ein.
+Die Literale `true` und `false` sind Ausdrücke des Typs `bool`. Vergleichsausdrücke wie `<`, `>`, `==` und `!=` liefern ebenfalls boolesche Werte.
 
-Neben den bereits aus L-Int und L-Expr bekannten **Ausdrücken** (*Expressions*), die
-einen Wert liefern, führen wir nun **Anweisungen** (*Statements*) ein, die
-typischerweise keinen Wert, aber einen Seiteneffekt haben.
+Die Anweisungen `if` und `times` sind Statements und liefern selbst keinen Wert. Ein `if` kann einen optionalen `else`-Zweig haben; im AST werden beide Zweige als `BlockStmt` repräsentiert, wobei ein fehlender `else`-Zweig zu einem leeren Block wird.
 
-L-Var kennt Variablen und Scopes: Variablen haben einen Namen, einen Typ und einen
-Wert und müssen in Lispy bei der Definition mit `def` initialisiert werden. Mit
-`let` können wir neue lokale Variablen einführen und damit **lokale Scopes**
-aufspannen. Scopes bestimmen, welche Namen an welcher Programmposition sichtbar
-sind; äußere Variablen sind in inneren Scopes sichtbar, umgekehrt aber nicht.
-
-Die konkrete Syntax von L-Var ergänzt L-Int/L-Expr um Variablennamen, `def`-, `let`-
-und Block-Formen sowie einen einfachen Typ `int`. In der abstrakten Syntax
-unterscheiden wir jetzt zwischen `Expr` und `Stmt` und führen neue AST-Knoten wie
-`VarExpr`, `ExprStmt`, `VarDecl` und `BlockStmt` ein. Unsere ANTLR-Grammatik für
-Lispy wird modular erweitert, ohne die bisherigen Regeln zu zerstören, sodass alte
-Tools (z.B. der AST-Builder für L-Expr) weiter funktionieren. Ein spezialisierter
-AST-Builder für L-Var (`LispyAstBuilderLvar`) leitet vom L-Expr-Builder ab und
-erzeugt aus den neuen Parse-Bäumen die erweiterten AST-Klassen. Diese AST-Struktur
-bildet die Grundlage, um in den nächsten Schritten Namensauflösung mit Scopes und
-einen Interpreter mit Environments und Statements zu implementieren.
+In der gezeigten Interpretersemantik gelten boolesche Werte direkt als wahr oder falsch; Integerwerte gelten genau dann als falsch, wenn sie `0` sind. `times` wertet zunächst die Anzahl der Durchläufe aus und bindet in jedem Durchlauf eine neue Zählvariable vom Typ `int`. Jeder Durchlauf erhält ein eigenes lokales Environment für den Schleifenrumpf. Die neuen Sprachkonstrukte erfordern passende Erweiterungen der konkreten und abstrakten Syntax sowie der AST-Klassen. AST-Builder, Nameresolver und Interpreter können von den Implementierungen der vorherigen Sprachstufe erben und um die neuen Fälle ergänzt werden. Ausblick: In der nächsten Einheit wird ein Typechecker als neuer Baustein zwischen Nameresolver und Interpreter zusätzlich prüfen, ob Ausdrücke an den jeweiligen Stellen die erwarteten Typen besitzen.
 :::
 
 # L-If: Boolesche Werte und Vergleiche
 
 ::: notes
-Bisher kennen wir in Lispy nur einfache arithmetische Ausdrücke, und seit L-Var auch Variablen und Scopes. Mit L-If kommen nun weitere nützliche
+Bisher kennen wir in Lispy nur einfache arithmetische Ausdrücke und (seit L-Var) Variablen und Scopes. Mit L-If kommen nun weitere nützliche
 Features hinzu: Wir führen boolesche Werte (`true`, `false`) ein und können Ausdrücke vergleichen.
-Zusätzlich führen wie Kontrollstrukturen `if`/`else` und Schleifen mit `times` ein.
+Zusätzlich führen wir Kontrollstrukturen `if`/`else` und Schleifen mit `times` ein.
 :::
 
 ```clojure
@@ -54,6 +36,10 @@ y                   ;; true
 (== y x)            ;; error (Type Checker)
 ```
 
+::: notes
+Die Vergleiche `<` und `>` sind nur für Integerwerte definiert, während die Operanden `==` und `!=` jeweils zwei Operanden desselben Typs akzeptieren, hier also zwei `int`- oder zwei `bool`-Werte. Das Ergebnis ist jeweils `bool`.
+:::
+
 # L-If: Kontrollstrukturen und Schleifen
 
 ::: notes
@@ -61,10 +47,9 @@ Da wir nun boolesche Werte haben, können wir auch Verzweigungen wie `if`/`else`
 :::
 
 ```clojure
-(if (< 1 x) 1 (else 2))     ;; 1
-
-
 (def x : int 10)
+
+(if (< 1 x) 1 (else 2))     ;; 1
 
 (if x 1 (else 2))           ;; 1
 (if 0 1 (else 2))           ;; 2
@@ -73,7 +58,13 @@ Da wir nun boolesche Werte haben, können wir auch Verzweigungen wie `if`/`else`
 ::: notes
 Die Form ist `(if cond ifbranch (else elsebranch))`. Dabei ist der `else`-Zweig optional.
 
-Die Bedingung `cond` kann ein boolescher Ausdruck sein. Aber auch andere Werte (wir kennen im Moment nur Integer und Booleans) können "*truthy*" ausgewertet werden: In C wird der Wert `0` in einem booleschen Kontext als "falsch" und alle anderen Integerwerte als "wahr" behandelt.
+::: important
+## Truthiness
+
+Die Bedingung `cond` **kann** in Lispy ein **boolescher Ausdruck** sein. Aber auch andere Werte (wir kennen im Moment nur Integer und Booleans) können wie in der Programmiersprache C als "*truthy*" ausgewertet werden: In C können Integerwerte in booleschen Kontexten verwendet werden; dabei gilt `0` als falsch, jeder andere Wert als wahr. Lispy übernimmt diese Truthiness-Regel für Integerwerte.
+
+Unsere Typregeln erlauben für `if` sowohl `bool`- als auch `int`-Bedingungen. Der Interpreter wertet `bool` direkt aus und behandelt `0` als falsch sowie andere Integerwerte als wahr.
+:::
 :::
 
 \bigskip
@@ -87,9 +78,12 @@ Auch Schleifen sind mit `times` möglich:
 ```
 
 ::: notes
-Der Ausdruck hinter `times` gibt an, wie oft die Schleife durchlaufen werden soll. Danach folgt ein Variablenname, über den man
-in den nachfolgenden Statements der Schleife auf den Zählindex zugreifen kann. Für den Variablennamen wird kein Typ angegeben, intern
-wird dieser auf `int` festgesetzt und geprüft.
+Der Ausdruck hinter `times` gibt an, wie oft die Schleife durchlaufen werden soll. Die Auswertung des Ausdrucks muss entsprechend einen Integerwert ergeben. Danach folgt ein Variablenname, über den man
+in den nachfolgenden Statements der Schleife auf den Zählindex zugreifen kann. Für die Zählvariable wird kein Typ angegeben; sie hat implizit den Typ `int`.
+
+::: tip
+Wenn der Zählerausdruck zu einer negativen Zahl oder 0 evaluiert, dann wird die Schleife nicht vom Interpreter ausgeführt.
+:::
 
 ::: tip
 Im Beispiel wurde zur Demonstration die im Lispy-Interpreter **eingebaute Funktion** `print()` genutzt. Wir werden in L-Fun die Konzepte von Funktionen und
@@ -97,7 +91,7 @@ eingebauten ("nativen") Funktionen kennenlernen.
 :::
 
 ::: important
-Lispy ist wie viele funktionale Sprachen **immutable**: Variablen können nicht verändert werden. Damit lassen sich die
+Variablen sind in Lispy unveränderlich gebunden, d.h. es gibt keine Zuweisung und der Wert von Variablen kann nicht verändert werden. Damit lassen sich die
 klassischen Schleifenkonstrukte wie `for` und `while` zwar prinzipiell darstellen, aber so richtig sinnvoll sind sie nicht, da beide
 Kontrollstrukturen auf veränderbaren Variablen basieren. D.h. unsere `while`-Schleife könnte zwar die Bedingung abfragen, aber da wir die
 eingesetzte Variable nicht mehr ändern können, würde diese Schleife entweder nie (Bedingung ist falsch) oder "ewig" (Bedingung ist wahr)
@@ -184,11 +178,17 @@ Lif  = [Stmt]
 ::: tip
 ## Designentscheidung
 
-Der `else`-Zweig im `IfStmt` ist optional, aber wir bauen im AST immer ein `BlockStmt` ein. Dieses enthält eine Liste mit Statements, die dann ggf. leer ist.
+Der AST-Knoten für ein `if`-Statement muss drei Dinge repräsentieren: die Bedingung, die Statements für den `then`-Zweig, und die Statements
+für den `else`-Zweig. Für die beiden Zweige eignet sich jeweils ein `BlockStmt`, da die jeweiligen Statements in einem lokalen Scope
+ausgeführt werden sollen. Das `BlockStmt` erzeugt im Resolver und Interpreter jeweils einen neuen lokalen Scope beziehungsweise ein neues Environment.
 
-Die Alternative wäre ein `Optional<BlockStmt>` in der API gewesen mit den dann nachfolgend notwendigen Sonderbehandlungen.
+Der `else`-Zweig im `if` ist in der konkreten Grammatik optional.
 
-Vergleiche mit dem Initialisierungsausdruck für `VarDecl`!
+Wir könnten das entsprechend mit einem `Optional<BlockStmt>` in der API berücksichtigen für den `else`-Zweig. Allerdings zieht
+das dann in den nachfolgenden Bausteinen eine entsprechende Sonderbehandlung nach sich (vgl. den Umgang mit dem optionalen Initialisierungsausdruck für `VarDecl`).
+
+Wir können einen abwesenden `else`-Zweig aber auch einfach über ein `BlockStmt` mit einer leeren Liste repräsentieren. Wenn der `else`-Zweig vorhanden ist,
+dann ist die Liste des `BlockStmt` mit den Statements im `else`-Zweig befüllt. Damit brauchen wir keine Sonderbehandlung ...
 :::
 
 ::: tip
@@ -238,7 +238,7 @@ public class LispyAstBuilderLif extends LispyAstBuilderLvar {
 }
 ```
 
-Für den Vergleich auf *not equal*  hatten wir die Regel in der konkreten Syntax:
+Für den Vergleich auf Ungleichheit  hatten wir die Regel in der konkreten Syntax:
 
 ```ebnf
 '(' '!=' eform eform ')'
@@ -250,8 +250,8 @@ Wir müssen jeden Ausdruck einmal besuchen, damit wir aus dem Parsetree hier ein
 neuen `NotEqualsExpr` zusammen.
 
 Für das `if`-Statement hatten wir einen Ausdruck für die Bedingung und immer einen "then-Branch", der
-`else`-Teil ist optional. Deshalb besuchen wir den Ausdruck für die Bedingung und ebenso die Statements im "then-Branch". Letztere
-fassen wir zu einem `BlockStmt`-Knoten im AST zusammen. Falls wir einen `else`-Teil haben, wiederholen wir das Vorgehen vom "then-Branch";
+`else`-Zweig ist optional. Deshalb besuchen wir den Ausdruck für die Bedingung und ebenso die Statements im "then-Branch". Letztere
+fassen wir zu einem `BlockStmt`-Knoten im AST zusammen. Falls wir einen `else`-Zweig haben, wiederholen wir das Vorgehen vom "then-Branch";
 anderenfalls legen wir einen `BlockStmt`-Knoten mit einer leeren Liste von Statements an. So ersparen wir uns in den nachfolgenden Bausteinen
 die Sonderbehandlung.
 :::
@@ -291,12 +291,12 @@ public class NameResolverLif extends NameResolverLvar {
 }
 ```
 ::: notes
-Die neuen Statements müssen im `resolve(Stmt)` eingebaut werden, die neuen Expression im `resolve(Expr)`. Im Beispiel oben sind
+Die neuen Statements müssen in `resolve(Stmt)` eingebaut werden, die neuen Expression in `resolve(Expr)`. Im Beispiel oben sind
 nur einige der neuen Elemente gezeigt.
 
 Im Nameresolver prüfen wir, ob wir Namen kennen (bzw. "sehen können") und berechnen die Sprungtiefe in den Scopes/Environments. Entsprechend
 müssen wir beispielsweise beim `IfStmt` die Bedingung prüfen und auch für alle Statements in den beiden Branches rekursiv `resolve()` aufrufen.
-Analog rufen wir bei `LessThanExpr` für beide Kindbäume einmal `resolve()` auf und lösen die gegebenfalls vorhandenen Namen rekursiv auf.
+Analog rufen wir bei `LessThanExpr` für beide Kindbäume einmal `resolve()` auf und lösen die gegebenenfalls vorhandenen Namen rekursiv auf.
 
 Für alle anderen Fälle rufen wir einfach das geerbte Verhalten der Superklasse mit `super.resolve()` auf.
 :::
@@ -348,7 +348,7 @@ public class InterpreterLif extends InterpreterLvar {
 }
 ```
 
-# L-IF: Interpretation der Verzweigung
+# L-If: Interpretation der Verzweigung
 
 ::: notes
 Das `IfStmt` soll nun im Interpreter ausgeführt werden.
@@ -361,7 +361,7 @@ Das `IfStmt` soll nun im Interpreter ausgeführt werden.
 
 ::: notes
 Dazu werten wir zuerst mit `eval()` die Bedingung aus. Dabei akzeptieren wir alle Werte und müssen sie noch in einen Wahrheitswert
-umrechnen. In Anlehnung an C gilt:
+umwandeln. In Anlehnung an C gilt:
 
 - `true` ist wahr
 - `false` ist falsch
@@ -392,12 +392,12 @@ protected boolean isTruthy(Value v) {
 
 ::: notes
 ::: tip
-Hier könnte man natürlich auch einfordern, dass die Bedingung im `IfStmt` zu einem booleschen Wert evaluiert. Das müsste dann
-der Typchecker separat prüfen.
+Diese Designentscheidung könnte man natürlich auch anders treffen und fordern, dass die Bedingung im `IfStmt` **immer** zu einem booleschen Wert evaluiert. Das müsste dann
+der Typchecker entsprechend prüfen.
 :::
 :::
 
-# L-IF: Interpretation von Schleifen
+# L-If: Interpretation von Schleifen
 
 ```java
     case TimesStmt(var count, var index, var body) -> {
@@ -413,37 +413,58 @@ der Typchecker separat prüfen.
 ```
 
 ::: notes
-Schleifen drücken wir in L-If mit `times` aus. Der Ausdruck für den Zähler müssen wir evaluieren, und hier muss der Typechecker
-prüfen, dass der Ausdruck tatsächlich einen Integerwert ergibt.
+Schleifen drücken wir in L-If mit `times` aus. Den Ausdruck für den Zähler müssen wir evaluieren, und hier muss der Typechecker
+prüfen, dass der Ausdruck tatsächlich einen Integerwert ergibt. Wenn der Zähler zu einem Wert kleiner oder gleich `0` evaluiert wird, dann
+findet kein Schleifendurchlauf statt - das ist die Semantik der verwendeten `for`-Schleife in der Hostsprache.
 
 Da wir keine Zuweisung haben, legen wir in jedem Schritt ein neues lokales Environment an und binden darin eine neue Zählervariable mit dem aktuellen Wert des Zählers, den
 wir in unserer Hostsprache hochzählen (in Java haben wir natürlich eine Zuweisung). Die Zählervariable
 ist implizit vom Typ `int`, und der Typechecker hat geprüft, dass die Variable von den Statements in der Schleife auch korrekt benutzt wird.
 
-Dann können wir in dem lokalen Environment alle Statements der Schleife ausführen. Am Ende eines jeden Durchlaufs setzen wir das Environment wieder zurück - eine Schleife bildet also
-analog zum `let` einen lokalen Scope, und jeder Durchlauf ist ein eigener neuer lokaler Scope! Die einzelnen Durchläufe bekommen also nicht voneinander mit, das ist die übliche Semantik in Sprachen wie C++ oder Java.
+Dann können wir in dem lokalen Environment alle Statements der Schleife ausführen. Am Ende eines jeden Durchlaufs setzen wir das Environment wieder zurück - in unserer Lispy-Semantik erhält also jeder Durchlauf einen eigenen lokalen Scope. Das entspricht etwa dem Verhalten, das man mit einer Blockdeklaration im Schleifenrumpf von C++ oder Java erreicht.
+
+Damit existiert die Zählvariable nur während der Ausführung des Rumpfs und nur im jeweiligen lokalen Scope.
+
+::: tip
+Falls es beim Ausführen der Statements der Schleife zu einer Exception kommt, wird das Environment nicht mehr korrekt zurückgesetzt. Da wir in der gezeigten Implementierung die Exception
+nicht fangen (weil wir sie hier nicht sinnvoll behandeln können), wird damit letztlich der ganze Interpreter abgebrochen. Entsprechend müssen wir uns hier keine Gedanken um das Zurücksetzen des Environments machen.
+
+Wenn man eine Fehlerbehandlung einbaut, dann sollte das Zurücksetzen der Environments in einem `try`/`finally` passieren:
+
+```java
+    for (int i = 0; i < steps; i++) {
+        env = new Env(env);
+        try {
+            env.define(index, new IntVal(i));
+            body.forEach(this::exec);
+        } finally {
+            env = env.parent();
+        }
+    }
+```
+:::
 :::
 
 
 
 # Wrap-up
 
-TODO
-
--   L-Var: Variablen, Scopes und **Zustand**
-    -   **Expressions** (liefern Wert)
-    -   **Statements** (ändern Zustand, liefern keinen Wert)
+- `true` und `false` sind Literale vom Typ `bool`
+- Vergleiche liefern boolesche Werte; die Typregeln legen zulässige Operanden fest
 
 \smallskip
 
--   Scopes bestimmen die **Sichtbarkeit** von Variablen
-    -   innere Scopes sehen äußere Variablen, umgekehrt nicht
+- `if` und `times` sind Statements
+- Fehlender `else`-Zweig: im AST als leeres `BlockStmt`
+- `times` bindet pro Durchlauf neue `int`-Zählvariable in lokalem Environment
 
 \smallskip
 
--   Sprachfeatures in L-Var:
-    -   `def`: definiert neue Variablen mit Typ und Initialwert
-    -   `let`: neue **lokale Variablen** mit eigenem lokalem Scope
+- AST-Builder, Nameresolver, Interpreter: ableiten und ergänzen
+
+\smallskip
+
+- Ausblick:  Typechecker prüft Typregeln (Bedingungen, Vergleiche, Schleifenzähler)
 
 ::: readings
 In [@Nystrom2021] kann man in Kapitel 9 "Control Flow" nachlesen. Auch die
@@ -452,90 +473,59 @@ hilfreich.
 :::
 
 ::: outcomes
-TODO
-
--   k1: Ich kann die Begriffe *Expression*, *Statement*, *Scope* und *Variable*
-    definieren.
--   k2: Ich kann erläutern, wie Scopes die Sichtbarkeit von Variablen beeinflussen
-    und wie globale und lokale Variablen sich unterscheiden.
--   k3: Ich kann Lispy-L-Var-Programme in *konkrete* und *abstrakte* Syntax
-    (AST-Bäume mit `Expr`- und `Stmt`-Knoten) übersetzen.
--   k3: Ich kann eine bestehende ANTLR-Grammatik (L-Expr) um Variablen, Statements
-    und Scopes zu L-Var erweitern und den AST-Builder entsprechend anpassen.
--   k4: Ich kann für ein gegebenes L-Var-Programm den Scope-Baum bestimmen und jede
-    Variablenreferenz (`VarExpr`) der zugehörigen Deklaration (`VarDecl`) zuordnen.
+- k2: Ich kann erklären, wie boolesche Literale und Vergleichsausdrücke die konkrete und abstrakte Syntax von Lispy erweitern.
+- k2: Ich kann erläutern, warum `if` und `times` als Statements modelliert werden und wie ihre Zweige beziehungsweise Rümpfe im AST repräsentiert sind.
+- k2: Ich kann beschreiben, wie `times` mit einer lokalen Zählvariablen und einem eigenen Scope pro Durchlauf interpretiert wird.
+- k3: Ich kann Lispy-L-If-Ausdrücke und -Statements in passende AST-Knoten übersetzen.
+- k3: Ich kann die neuen Fälle eines AST-Builders, Nameresolvers oder Interpreters anhand der vorhandenen L-Var-Implementierung ergänzen.
+- k4: Ich kann eine gegebene Typregel für Vergleiche oder Bedingungen auf kurze Lispy-Ausdrücke anwenden und Typfehler begründen.
 :::
 
 ::: challenges
-TODO
+**Von der Syntax zum AST**
 
-**Statements vs. Expressions**
+Gegeben sei:
 
-1.  Geben Sie für den folgenden Lispy-Code in **L-Var**-Syntax eine AST-Struktur an:
-
-    ``` clojure
-    (def x : int 10)
-    (let ((y : int 1)
-          (z : int 2))
-      (+ x y)
-      (+ y z))
-    ```
-
-    -   Welche `Stmt`-Knoten entstehen?
-    -   Welche `Expr`-Knoten entstehen?
-
-2.  Zeichnen Sie den **Scope-Baum**:
-
-    -   Welcher Scope enthält welche Variablen?
-    -   Welche Referenz (`VarExpr`) bezieht sich auf welche Deklaration (`VarDecl`)?
-
-**Konkrete vs. abstrakte Syntax für `let`-mit-Scope**
-
-Gegeben ist folgender Lispy-L-Var-Code:
-
-``` clojure
-(def x : int 1)
-(def y : int 2)
-(let ((x : int 3)
-      (z : int 4))
-  (+ x y)
-  (+ x z))
-(+ x y)
+```clojure
+(if (== (+ 1 2) 3)
+    (times 2 (i)
+      i)
+    (else
+      42))
 ```
 
-1.  Schreiben Sie die konkrete Grammatikableitung (Parse-Tree) für die `let`-Form
-    auf.
-2.  Geben Sie den zugehörigen abstrakten Syntaxbaum (AST) für das `let`-Statement
-    an:
-    -   Welche `Stmt`-Knoten entstehen?
-    -   Welche `Expr`-Knoten entstehen?
-    -   Markieren Sie im AST, welche `VarExpr`-Knoten sich auf das innere `x` und
-        welche sich auf das äußere `y` beziehen.
-3.  Wo wäre Shadowing möglich, und warum ist das im AST allein noch nicht aufgelöst?
+1. Markieren Sie im Programm alle Expressions und Statements.
+2. Skizzieren Sie einen Parse-Tree-Ausschnitt für den Vergleichsausdruck und das `if`-Statement.
+3. Zeichnen Sie den zugehörigen AST-Ausschnitt. Welche Knoten entstehen für die Bedingung, die beiden Zweige und die Schleife?
 
-**Statements aus Expressions bauen**
 
-Betrachten Sie die folgenden Lispy-Fragmente (L-Var):
+**Optionaler Zweig, einheitlicher AST**
 
-``` clojure
-(+ 1 2)
-(def a : int (+ 1 2))
-(let (+ a 1))
-(let ((b : int 10))
-  (+ b 1)
-  (+ b (+ b 2)))
+Betrachten Sie:
+
+```clojure
+(if true
+    1)
 ```
 
-1.  Ordnen Sie jede Zeile bzw. jeden Block ein als:
-    -   reine Expression,
-    -   Statement,
-    -   Block mit mehreren Statements.
-2.  Bestimmen Sie für jede Zeile/jeden Block:
-    -   Welche `Stmt`-Knoten entstehen?
-    -   Welche `Expr`-Knoten entstehen?
-3.  Diskutieren Sie kurz:
-    -   Warum ist `(+ 1 2)` in L-Var alleine als Zeile ein Statement, obwohl es
-        syntaktisch wie eine Expression aussieht?
-    -   Welche Sprache(n), die Sie kennen, erlauben ebenfalls "nackte" Expressions
-        als Statements?
+1. Wie sieht der AST für das `if`-Statement aus, wenn der `else`-Zweig fehlt?
+2. Welche Vorteile hat es, den fehlenden Zweig als leeren `BlockStmt` darzustellen?
+3. Welche Alternative könnte die AST-API verwenden, und welche Sonderbehandlungen wären dann in späteren Compilerpässen nötig?
+
+
+**Schleifenrumpf und Scope**
+
+Gegeben sei:
+
+```clojure
+(def x : int 7)
+
+(times 3 (i)
+  (+ i x))
+```
+
+1. Skizzieren Sie die AST-Struktur des `times`-Statements.
+2. Zeichnen Sie den Scope-Baum und ordnen Sie `i` und `x` ihren jeweiligen Deklarationen zu.
+3. Erklären Sie, warum `x` im Schleifenrumpf sichtbar ist und weshalb die Zählvariable `i` nicht außerhalb des Schleifen-Scopes verfügbar sein sollte.
+
 :::
