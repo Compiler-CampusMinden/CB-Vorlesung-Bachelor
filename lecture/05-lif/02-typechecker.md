@@ -4,6 +4,9 @@ title: "L-If: Typen und Typechecker"
 ---
 
 ::: tldr
+
+TODO
+
 Auf die lexikalische Analyse und die Syntaxanalyse folgt die **semantische
 Analyse**. Nach dem Parsen steht fest, dass ein Programm *syntaktisch korrekt* ist.
 Nun muss geprüft werden, ob es auch *semantisch korrekt* ist. Dazu gehören
@@ -460,6 +463,8 @@ public enum BuiltinType implements Type {
 
 # Wrap-Up
 
+TODO
+
 -   **Semantische Analyse**: Traversierung des AST [(oft mehrere Passes über den AST
     notwendig)]{.notes}
     -   Identifikation und Sammlung der Bezeichner [(in L-Var Variablen, später
@@ -480,19 +485,18 @@ public enum BuiltinType implements Type {
         =\> `resolve()`
 
 ::: readings
-Zur Namensauflösung kann man in [@Nystrom2021] in Kapitel 11 "Resolving and Binding"
-nachlesen. Dabei behandelt @Nystrom2021 die Verbindung zwischen Nameresolver und
-Interpreter technisch anders als wir, aber das Grundprinzip der Namensauflösung ist
-ähnlich wie hier gezeigt.
+Zum Thema Typechecking in L-If kann man in [@Siek2023python] in Kapitel 5.2 "Type Checking L-If Programs" nachlesen.
+Dabei behandelt @Siek2023python die Verbindung zwischen Nameresolver und Typechecker technisch anders als wir, aber
+das Grundprinzip der statischen Typprüfung ist ähnlich wie hier gezeigt.
 
-Wir haben für unsere Symboltabellen die bereits vorhandenen AST-Knoten benutzt, um
-die Anzahl der Klassen möglichst übersichtlich zu halten. In [@Parr2010] (Kapitel 6,
-7 und 8) wird eine "ordentliche" Symbols-Klassenstruktur entwickelt und für die
-Namensauflösung eingesetzt. Die Grundprinzipien sind wie in diesem Skript gezeigt,
-aber die separate Klassenstruktur bringt gewisse Vorteile mit sich.
+Zur Vertiefung sei [@Parr2010] Kapitel 8 "Enforcing Static Typing Rules" empfohlen. Hier wird gezeigt, wie man die
+Regeln  für die Typprüfungen in Tabellen ablegt und auch Coercion mit berücksichtigt.
+
+Zum Thema Typen kann [@Pierce2002] empfohlen werden.
 :::
 
 ::: outcomes
+TODO
 -   k2: Ich kann den Unterschied zwischen Syntaxanalyse und semantischer Analyse
     erklären und typische Aufgaben der semantischen Analyse benennen.
 -   k2: Ich kann erklären, was Scopes und lexikalische Namensauflösung sind und wie
@@ -520,5 +524,6 @@ Skizzieren Sie die fehlenden Prüfungen für
  sowie  `VarDecl`, `AssignStmt` (nur Mini-C++),  `TimesStmt`, `WhileStmt` (nur Mini-C++) (alles `Stmt`).
 
 
+TODO
 
 :::
