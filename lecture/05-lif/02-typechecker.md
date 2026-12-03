@@ -76,7 +76,7 @@ $$\Gamma \vdash e : \tau
 \qquad
 \text{check}(e) = \tau$$
 
-::: notes
+:::: notes
 $\text{check}(e)$ ermittelt den Typ $\tau$ des Ausdrucks $e$ und liefert ihn zurück.
 
 Beispiel: Wenn `x` im aktuellen Kontext als `int` deklariert ist, liefert `check(x)`
@@ -93,7 +93,19 @@ und liest daraus den deklarierten Typ.
 Die Funktion `check()` ist also die **algorithmische Umsetzung der Ableitung**: Sie
 prüft, ob sich das Urteil herleiten lässt, und gibt den ermittelten Typ zurück.
 Falls nicht, wirft sie einen Fehler.
+
+::: tip
+Wir führen ein analoges Typisierungsurteil auch für Statements ein:
+
+$$\Gamma \vdash s : \text{ok}$$
+
+"Unter den Annahmen im Kontext $\Gamma$ ist die Anweisung $s$ korrekt (valide)
+typisiert."
+
+Statements haben keinen Typ, aber wir können prüfen, ob die Elemente im Statement
+korrekt und zueinander passend typisiert sind.
 :::
+::::
 
 \bigskip
 \bigskip
