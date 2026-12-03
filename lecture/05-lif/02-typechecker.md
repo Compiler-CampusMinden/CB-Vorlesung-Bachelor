@@ -402,24 +402,24 @@ Typechecker müssen diese natürlich noch ergänzt werden, was als kleine Übung
 :::
 
 ``` java
-    protected Type check(Expr expr) {
-        Type type = switch (expr) {
-                case IntLiteral _ -> INT;
-                case AddExpr(var l, var r) -> {
-                    Type t1 = check(l);  Type t2 = check(r);
-                    if (t1 == INT && t2 == INT) yield INT;
-                    throw new RuntimeException("unexpected type");
-                }
-                case VarExpr e -> {
-                    Stmt d = sema.decls.get(e).decl();
-                    if (d instanceof VarDecl v) yield v.type();
-                    throw new RuntimeException("variable expected");
-                }
-                default -> throw new RuntimeException("unexpected expression");
-            };
-        sema.types.put(expr, type);
-        return type;
-    }
+protected Type check(Expr expr) {
+    Type type = switch (expr) {
+            case IntLiteral _ -> INT;
+            case AddExpr(var l, var r) -> {
+                Type t1 = check(l);  Type t2 = check(r);
+                if (t1 == INT && t2 == INT) yield INT;
+                throw new RuntimeException("unexpected type");
+            }
+            case VarExpr e -> {
+                Stmt d = sema.decls.get(e).decl();
+                if (d instanceof VarDecl v) yield v.type();
+                throw new RuntimeException("variable expected");
+            }
+            default -> throw new RuntimeException("unexpected expression");
+        };
+    sema.types.put(expr, type);
+    return type;
+}
 ```
 
 ::: notes
@@ -464,23 +464,23 @@ Typechecker müssen diese natürlich noch ergänzt werden, was als kleine Übung
 :::
 
 ``` java
-    protected void check(Stmt stmt) {
-        scope = sema.symbols.get(stmt);
+protected void check(Stmt stmt) {
+    scope = sema.symbols.get(stmt);
 
-        switch (stmt) {
-            case ExprStmt(var e) -> check(e);
+    switch (stmt) {
+        case ExprStmt(var e) -> check(e);
 
-            case BlockStmt(var s) -> s.forEach(this::check);
+        case BlockStmt(var s) -> s.forEach(this::check);
 
-            case IfStmt(var cond, var thenbranch, var elsebranch) -> {
-                check(cond); // truthy like in c
-                check(thenbranch);
-                check(elsebranch);
-            }
-
-            default -> throw new RuntimeException("unexpected statement");
+        case IfStmt(var cond, var thenbranch, var elsebranch) -> {
+            check(cond); // truthy like in c
+            check(thenbranch);
+            check(elsebranch);
         }
+
+        default -> throw new RuntimeException("unexpected statement");
     }
+}
 ```
 
 :::: notes
@@ -521,9 +521,9 @@ Vorhandensein eines Typs, und überlassen dem Interpreter die Entscheidung über
 Wir haben noch die Funktion zum Prüfen eines Typs an sich:
 
 ``` java
-    protected Type check(Type type) {
-        return type; // nothing to do here
-    }
+protected Type check(Type type) {
+    return type; // nothing to do here
+}
 ```
 
 In L-If brauchen wir noch nichts tun. Wir kennen nur die eingebauten einfachen
