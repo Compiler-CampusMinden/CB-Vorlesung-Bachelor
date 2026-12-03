@@ -227,12 +227,13 @@ $$\frac{
 \Gamma \vdash \texttt{(if } e\;\; s_1 \texttt{ (else } s_2 \texttt{))} : \text{ok}
 }$$
 
-::: tip
+::: important
 ## Ableitung aus dem Kontext $\Gamma$ und die Methode `check()`
 
 Die Funktion `check()` in unserem Typechecker bringt den Kontext $\Gamma$ quasi mit,
 bzw. genauer: Sie holt sich den Kontext (Symboltabellen, Scopes, Deklarationen) aus
-dem Sidetable. Gleichzeitig führt sie das Typurteil aus bzw. wirft einen Fehler.
+dem Sidetable. Gleichzeitig führt sie das Typurteil und die Ableitung aus bzw. wirft
+einen Fehler.
 
 Statt
 
@@ -247,6 +248,14 @@ schreiben ...
 Die Ableitung steht "unter dem Strich": Wenn die Teile über dem Strich gelten, dann
 kann man das Urteil unter dem Strich ableiten, d.h. diese Aussage gilt dann
 ebenfalls. Wenn über dem Strich nichts steht, dann gilt die Ableitung immer.
+
+Die Bestandteile einer Typisierungsregel kann man benennen:
+
+-   **Typisierungsurteil**: $\Gamma \vdash e : \tau$ und
+    $\Gamma \vdash s : \text{ok}$
+-   **Prämisse**: der Teil über dem Strich (Voraussetzung)
+-   **Konklusion**: der Teil unter dem Strich (Schlussfolgerung)
+-   **Inferenzregel**: gesamte Typisierungsregel
 :::
 
 ::: tip
