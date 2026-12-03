@@ -536,7 +536,7 @@ dann der Typchecker entsprechend prüfen.
         for (int i = 0; i < steps; i++) {
             env = new Env(env);
             env.define(index, new IntVal(i));
-            body.forEach(this::exec);
+            exec(body);
             env = env.parent();
         }
     }
@@ -581,7 +581,7 @@ Environments in einem `try`/`finally` passieren:
         env = new Env(env);
         try {
             env.define(index, new IntVal(i));
-            body.forEach(this::exec);
+            exec(body);
         } finally {
             env = env.parent();
         }
