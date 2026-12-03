@@ -44,14 +44,14 @@ Vorlesung \[[YT](https://youtu.be/Ek4yxTOeQHQ)\],
 # Erinnerung: ANTLR-Toolchain: Von String zum Parse-Tree
 
 ``` java
-var source = "(+ 1 2)";
+    var source = "(+ 1 2)";
 
-var input = CharStreams.fromString(source);
-var lexer = new LispyLexer(input);
-var tokens = new CommonTokenStream(lexer);
+    var input = CharStreams.fromString(source);
+    var lexer = new LispyLexer(input);
+    var tokens = new CommonTokenStream(lexer);
 
-var parser = new LispyParser(tokens);
-var tree = parser.lexpr();
+    var parser = new LispyParser(tokens);
+    var tree = parser.lexpr();
 ```
 
 \bigskip
@@ -247,17 +247,17 @@ schlechter lesbare `node.accept(this)` schreiben/lesen zu müssen.
 # ANTLR-Pipeline komplett
 
 ``` java
-var source = "(+ 1 2)";
+    var source = "(+ 1 2)";
 
-var input = CharStreams.fromString(source);
-var lexer = new LispyLexer(input);
-var tokens = new CommonTokenStream(lexer);
+    var input = CharStreams.fromString(source);
+    var lexer = new LispyLexer(input);
+    var tokens = new CommonTokenStream(lexer);
 
-var parser = new LispyParser(tokens);
-var tree = parser.lexpr();
+    var parser = new LispyParser(tokens);
+    var tree = parser.lexpr();
 
-var builder = new LispyAstBuilderLexpr();
-var ast = builder.visitLexpr(tree);
+    var builder = new LispyAstBuilderLexpr();
+    var ast = builder.visitLexpr(tree);
 ```
 
 ::: notes

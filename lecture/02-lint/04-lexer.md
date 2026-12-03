@@ -328,7 +328,8 @@ den IDs unterscheiden und die passenden Token generieren:
 
 ``` java
 ...
-if (isIdentStart(c)) yield keywordOrIdentifier(c + readWhile(LispyLexerLint::isIdentPart));
+    if (isIdentStart(c))
+        yield keywordOrIdentifier(c + readWhile(LispyLexerLint::isIdentPart));
 ...
 
 

@@ -65,21 +65,21 @@ Vorlesung \[[YT](https://youtu.be/BNTR3xAkt2w)\],
 # Gesamtbild im Code
 
 ``` java
-var source = "(def x : int 10)  (let ((x : int 1)) (+ x 1))  (+ x 5)";
+    var source = "(def x : int 10)  (let ((x : int 1)) (+ x 1))  (+ x 5)";
 
-var input = CharStreams.fromString(source);
-var lexer = new LispyLexer(input);
-var tokens = new CommonTokenStream(lexer);
-var parser = new LispyParser(tokens);
-var parsetree = parser.lvar();
+    var input = CharStreams.fromString(source);
+    var lexer = new LispyLexer(input);
+    var tokens = new CommonTokenStream(lexer);
+    var parser = new LispyParser(tokens);
+    var parsetree = parser.lvar();
 
-var astBuilder = new LispyAstBuilderLvar();
-var ast = astBuilder.visitLvar(parsetree);
+    var astBuilder = new LispyAstBuilderLvar();
+    var ast = astBuilder.visitLvar(parsetree);
 
-SemaInfo sema = new SemaInfo();
-new NameResolverLvar().resolve(ast, sema);
+    SemaInfo sema = new SemaInfo();
+    new NameResolverLvar().resolve(ast, sema);
 
-Value result = new InterpreterLvar().interpret(ast, sema);
+    Value result = new InterpreterLvar().interpret(ast, sema);
 ```
 
 # InterpreterLvar - Rolle von `interpret(...)`

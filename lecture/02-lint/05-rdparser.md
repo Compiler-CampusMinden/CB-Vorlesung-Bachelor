@@ -169,12 +169,12 @@ Lookahead):
 \bigskip
 
 ``` java
-return switch (peek()) {
-    case PredictingA -> parseA();
-    case PredictingB -> parseB();
-    case PredictingC -> parseC();
-    default -> throw new RuntimeException("expected expression");
-};
+    return switch (peek()) {
+        case PredictingA -> parseA();
+        case PredictingB -> parseB();
+        case PredictingC -> parseC();
+        default -> throw new RuntimeException("expected expression");
+    };
 ```
 
 :::: notes
@@ -654,13 +654,13 @@ des neuen `IntLiteral` in eine Hilfsmethode ausgelagert.
 # Lispy-Pipeline komplett
 
 ``` java
-String source = "(- (+ 1 2) 3)";
+    String source = "(- (+ 1 2) 3)";
 
-List<Token> tokens = new LispyLexerLint().scan(source);
-Expr ast = new LispyParserLint().parse(tokens);
+    List<Token> tokens = new LispyLexerLint().scan(source);
+    Expr ast = new LispyParserLint().parse(tokens);
 
-Value result = new InterpreterLint().eval(ast);
-// result: IntVal(0)
+    Value result = new InterpreterLint().eval(ast);
+    // result: IntVal(0)
 ```
 
 # Wrap-up

@@ -332,14 +332,14 @@ Codegenerierung verwendet. =\> Wie ein Schlüsselwort behandeln!
 \bigskip
 
 ``` java
-var source = "(+ 1 2)";
+    var source = "(+ 1 2)";
 
-var input = CharStreams.fromString(source);
-var lexer = new LispyLexer(input);
-var tokens = new CommonTokenStream(lexer);
+    var input = CharStreams.fromString(source);
+    var lexer = new LispyLexer(input);
+    var tokens = new CommonTokenStream(lexer);
 
-var parser = new LispyParser(tokens);
-var tree = parser.lexpr();
+    var parser = new LispyParser(tokens);
+    var tree = parser.lexpr();
 ```
 
 [Web: Lispy (Grammatik und Regeln, Eingabe und Parse-Tree)]{.ex

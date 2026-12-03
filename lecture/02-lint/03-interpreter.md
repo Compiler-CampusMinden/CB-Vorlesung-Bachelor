@@ -293,16 +293,16 @@ Beispiel:
 :::
 
 ``` java
-// (- (+ 1 2) 3)
-Expr expr =
-    new SubExpr(
-        new AddExpr(new IntLiteral(1), new IntLiteral(2)),
-        new IntLiteral(3)
-    );
+    // (- (+ 1 2) 3)
+    Expr expr =
+        new SubExpr(
+            new AddExpr(new IntLiteral(1), new IntLiteral(2)),
+            new IntLiteral(3)
+        );
 
-var interp = new InterpreterLint();
-Value result = interp.eval(expr);
-// result: IntVal(0)
+    var interp = new InterpreterLint();
+    Value result = interp.eval(expr);
+    // result: IntVal(0)
 ```
 
 ::: notes
@@ -349,11 +349,11 @@ sich mit der Interpretation von einfachen Ausdrücken in Kapitel 1 "Preliminarie
 Gegeben ist folgender AST:
 
 ``` java
-Expr expr =
-    new SubExpr(
-        new AddExpr(new IntLiteral(4), new IntLiteral(2)),
-        new AddExpr(new IntLiteral(1), new IntLiteral(3))
-    );
+    Expr expr =
+        new SubExpr(
+            new AddExpr(new IntLiteral(4), new IntLiteral(2)),
+            new AddExpr(new IntLiteral(1), new IntLiteral(3))
+        );
 ```
 
 Verfolgen Sie den Aufruf von `eval(expr)` Schritt für Schritt:

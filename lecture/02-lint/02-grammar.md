@@ -342,15 +342,13 @@ AST repräsentieren. Dazu müssen wir beim Erzeugen des AST den Ausdruck geeigne
 klammern (typisch wäre hier eine Klammerung von links nach rechts): `(+ (+ 1 2) 3)`
 und dazu den passenden AST erzeugen:
 
-``` java
-AddExpr(
     AddExpr(
-        IntLiteral(1),
-        IntLiteral(2)
-    ),
-    IntLiteral(3)
-)
-```
+        AddExpr(
+            IntLiteral(1),
+            IntLiteral(2)
+        ),
+        IntLiteral(3)
+    )
 
 `(+ 1 2 3)` ist also nur "**syntaktischer Zucker**" für `(+ (+ 1 2) 3)`. Die
 gezeigte Vereinfachung ist eine besonders einfache Form der Vereinfachung/Umformung
@@ -456,13 +454,13 @@ nur noch halb so nützlich (schützt nur noch vor unbeabsichtigten Ableitungen).
 :::
 
 ``` java
-Expr e = new SubExpr(
-    new AddExpr(
-        new IntLiteral(1),
-        new IntLiteral(2)
-    ),
-    new IntLiteral(3)
-);
+    Expr e = new SubExpr(
+        new AddExpr(
+            new IntLiteral(1),
+            new IntLiteral(2)
+        ),
+        new IntLiteral(3)
+    );
 ```
 
 ::: notes
