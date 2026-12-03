@@ -291,13 +291,16 @@ Und natürlich ist `true` selbst "truthy", d.h. wird als "wahr" interpretiert (u
 # Vom Typ eines Ausdrucks zur Gültigkeit eines Programms
 
 ::: notes
-Nicht jede Stelle verlangt denselben Typ. Beim Zuweisungsausdruck in Mini-C++ müssen
-linker und rechter Typ zusammenpassen:
+Nicht jede Stelle verlangt denselben Typ. Bei der Initialisierung von Variablen (in
+Lispy und Mini-C++) und in der Zuweisung in Mini-C++ müssen linker und rechter Typ
+zusammenpassen:
 :::
 
-``` cpp
+``` clojure
 (def x : int true)      ;; Fehler (Lispy)
+```
 
+``` cpp
 int x = true;           // Fehler (C++)
 x = false;              // Fehler (C++)
 ```
