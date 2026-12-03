@@ -296,6 +296,8 @@ linker und rechter Typ zusammenpassen:
 :::
 
 ``` cpp
+(def x : int true)      ;; Fehler (Lispy)
+
 int x = true;           // Fehler (C++)
 x = false;              // Fehler (C++)
 ```
