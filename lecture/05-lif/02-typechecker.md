@@ -452,6 +452,23 @@ AST-Knoten einer Expression den berechneten Typ im Sidetable `sema.types` - auf
 diese Weise können wir später einfach wieder darauf zugreifen.
 
 **Der Side-Table ist in unserem Fall das gemeinsame Gedächtnis der Compiler-Pässe.**
+
+## Ergänzung des Sidetables
+
+Wir speichern für jede Expression den berechneten Typ im Sidetable. Dazu müssen wir
+unsere Klasse `SemaInfo` ein wenig anpassen:
+
+``` java
+public class SemaInfo {
+    public Map<Stmt, Scope> symbols = new IdentityHashMap<>();
+    public Map<Expr, Resolution> decls = new IdentityHashMap<>();
+
+    public Map<Expr, Type> types = new IdentityHashMap<>(); // NEU
+
+    public Scope globalScope = new Scope();
+    public Env globalEnv = new Env();
+}
+```
 :::
 
 # Prüfen der Statements (Ausschnitt)
