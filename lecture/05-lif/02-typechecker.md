@@ -531,8 +531,8 @@ In L-If brauchen wir noch nichts tun. Wir kennen nur die eingebauten einfachen
 
 ``` java
 public enum BuiltinType implements Type {
-  INT,
-  BOOL
+    INT,
+    BOOL
 }
 ```
 
