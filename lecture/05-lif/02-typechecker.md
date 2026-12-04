@@ -36,6 +36,11 @@ werden sofort gemeldet, sodass der Interpreter keine Laufzeitfehler mehr verarbe
 muss.
 :::
 
+::: youtube
+Vorlesung \[[YT](https://youtu.be/7IkHLaZO6vU)\],
+\[[HSBI](https://www.hsbi.de/medienportal/video/cb-l-if-typen-und-typechecker/9c3ba92b8939de14b015e7181b1b9979)\]
+:::
+
 # Vom Laufzeitfehler zur statischen Prüfung
 
 ::: center
