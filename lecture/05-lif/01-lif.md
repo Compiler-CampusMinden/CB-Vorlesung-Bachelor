@@ -28,6 +28,11 @@ Interpreter zusätzlich prüfen, ob Ausdrücke an den jeweiligen Stellen die erw
 Typen besitzen.
 :::
 
+::: youtube
+Vorlesung \[[YT](https://youtu.be/_ORE0hlQVlU)\],
+\[[HSBI](https://www.hsbi.de/medienportal/video/cb-l-if-berblick-syntax-und-ast/ce08589a32a9525e749a37459608c7b2)\]
+:::
+
 # L-If: Boolesche Werte und Vergleiche
 
 ::: notes
