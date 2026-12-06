@@ -408,9 +408,9 @@ protected Expr parseAddExpr() {
     match(PLUS);
 
     List<Expr> ops = new ArrayList<>();
-    ops.add(parseEform());
-    ops.add(parseEform());
-    while (!check(RPAREN)) ops.add(parseEform());
+    ops.add(parseEform()); // first op
+    ops.add(parseEform()); // second op
+    while (!check(RPAREN)) ops.add(parseEform()); // optional ops
 
     match(RPAREN);
 
@@ -422,7 +422,7 @@ protected Expr parseAddExpr() {
 [Hinweis: Desugaring]{.ex}
 :::
 
-:::: notes
+::::: notes
 Auch hier sehen wir wieder das eingangs skizzierte Muster: Für jedes Terminal wird
 `match()` mit dem gesuchten Token-Typ aufgerufen. Danach müssen wir die Operanden
 parsen: Solange nicht ein `')'`-Token auftaucht, rufen wir rekursiv die Regel
@@ -437,6 +437,32 @@ wir über die Liste der geparsten Operanden und reduzieren den Stream. Dabei wü
 **Wichtig**: Challenge (s.u.) beachten!
 
 ::: tip
+## Alternative Vorgehensweise
+
+Für `parseAddExpr()` oben wurde eine Liste mit den zusätzlichen (optionalen)
+Operanden aufgebaut und dann am Ende über `reduce()` zusammengefasst.
+
+Dies entspricht dem folgenden Aufbau mit wiederholten Zuweisungen an eine Variable:
+
+``` java
+protected Expr parseAddExpr() {
+    match(LPAREN);
+    match(PLUS);
+
+    Expr result = parseEform(); // first op
+    result = new AddExpr(result, parseEform()); // second op
+    while (!check(RPAREN)) result = new AddExpr(result, parseEform()); // optional ops
+
+    match(RPAREN);
+
+    return result;
+}
+```
+
+Man benötigt hier keine Liste, überschreibt aber die Ergebnisvariable wiederholt.
+:::
+
+::: tip
 ## Exkurs Desugaring
 
 Diese Auflösung ist ein einfaches Beispiel für ***Desugaring*** - hier wird aus
@@ -444,7 +470,7 @@ einer komplexeren Operation mit potentiell beliebig vielen Operanden eine Folge 
 einfacheren binären Operationen gemacht. Wir werden noch komplexere Beispiele sehen,
 wenn wir in L-If über Kontrollstrukturen sprechen.
 :::
-::::
+:::::
 
 # Hilfsfunktionen im Parser: Tokenhandling
 
