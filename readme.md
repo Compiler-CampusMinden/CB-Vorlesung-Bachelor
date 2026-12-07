@@ -66,6 +66,11 @@ Vorlesung* (BC). **Zugangsdaten Zoom siehe
 
 ## Fahrplan
 
+[Live-Snippets](https://github.com/Compiler-CampusMinden/W26-Live-Coding.git) aus
+der Vorlesung. Der Code ist nicht weiter aufbereitet und möglicherweise
+unvollständig oder sogar kaputt - Benutzung auf eigene Gefahr :) (Das Skript ist die
+Referenz.)
+
 | Monat    | Woche vom | Vorlesung (Mo)                                                                                                                                                                                                              | Praktikum (Mi)                                                               | Edmonton/Minden-Meetings                                           |
 |:---------|:----------|:----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:-----------------------------------------------------------------------------|:-------------------------------------------------------------------|
 | Oktober  | 12.10     | Orga \|\| [Überblick](lecture/00-intro/overview.md) \| [Sprachen](lecture/00-intro/languages.md) \| [Anwendungen](lecture/00-intro/applications.md)                                                                         | \-                                                                           |                                                                    |
