@@ -31,293 +31,250 @@ Typen besitzen.
 :::
 
 
-# L-Fun: Beispiel Funktionsdefinition, Rückgabe und Aufruf
+# L-Fun: Funktionsdefinition, Rückgabe und Aufruf
 
 ::: notes
-Bisher kennen wir in Lispy nur einfache arithmetische Ausdrücke und (seit L-Var)
-Variablen und Scopes. Mit L-If kommen nun weitere nützliche Features hinzu: Wir
-führen boolesche Werte (`true`, `false`) ein und können Ausdrücke vergleichen.
-Zusätzlich führen wir Kontrollstrukturen wie Verzweigung mit `if`/`else` und
-Schleifen mit `times` ein.
+Mit L-Fun erweitern wir unser Lispy um Funktionen. Diese können **userdefined** oder **builtin** sein:
+Benutzerdefinierte Funktionen werden in Lispy formuliert und müssen entsprechend in unserer Interpreter-Pipeline verarbeitet werden (Parsen, Prüfen, Interpretieren). Die
+eingebauten Funktionen (auch manchmal "*native*" Funktionen genannt) werden dagegen in der Hostsprache des Interpreters (bei uns ist das Java)
+implementiert und stehen den Usern von Lispy zur Verfügung und können dort wie benutzerdefinierte Funktionen aufgerufen werden.
+
+Mit dem Keyword `defn` können wir Funktionen definieren.
 :::
 
 ``` clojure
-(def x : int 10)
+(def a : int 10)
 
-(< 4 (+ 2 x))       ;; true
-(== 4 (+ 2 x))      ;; false
-(== 10 x)           ;; true
+(defn foo ((x:int)) : int
+    (+ x x)
+    (return (+ x a)))
 
-(def y : bool true)
-y                   ;; true
-
-(== y true)         ;; true
-(< y true)          ;; error (Type Checker)
-(== y x)            ;; error (Type Checker)
+(foo 1)
 ```
 
 ::: notes
-Die Vergleiche `<` und `>` sind nur für Integerwerte definiert, während die
-Operanden `==` und `!=` jeweils zwei Operanden desselben Typs akzeptieren, hier also
-zwei `int`- oder zwei `bool`-Werte. Das Ergebnis ist jeweils `bool`.
-:::
+Über die Form `defn` definieren wir Funktionen. Diese haben eine Liste mit Parametern (ggf. leer) und einen Rückgabetyp, gefolgt von einer (nichtleeren) Menge von Statements.
+Mit der `return`-Form können wir ein Ergebnis zurückliefern. Dabei muss der Typ des Ausdrucks zum Rückgabetyp der Funktion passen.
 
-# L-Fun: Beispiel Eingebaute (Native) Funktionen
+Für den Aufruf verwenden wir die in Lisp übliche Semantik: Das erste Symbol in einer Liste wird als Funktion (oder Operator) interpretiert. D.h. `(foo 1)` ruft die Funktion
+`foo` mit dem Argument `1` auf.
 
-::: notes
-Da wir nun boolesche Werte haben, können wir auch Verzweigungen wie `if`/`else`
-einbauen:
-:::
+Funktionen können auch gar keine oder mehrere Parameter haben:
 
 ``` clojure
-(def x : int 10)
+(def a : int 10)
 
-(if (< 1 x) 1 (else 2))     ;; 1
+(defn bar () : int
+    (+ x x)
+    (return (+ x a)))
 
-(if x 1 (else 2))           ;; 1
-(if 0 1 (else 2))           ;; 2
+(defn foo ((x:int) (y:int)) : int
+    (return (+ x y)))
+
+(bar)
+(foo 1 2)
 ```
 
-:::: notes
-Die Form ist `(if cond ifbranch (else elsebranch))`. Dabei ist der `else`-Zweig
-optional.
-
-::: important
-## Truthiness
-
-Die Bedingung `cond` **kann** in Lispy ein **boolescher Ausdruck** sein. Aber auch
-andere Werte (wir kennen im Moment nur Integer und Booleans) können wie in der
-Programmiersprache C als "*truthy*" ausgewertet werden: In C können Integerwerte in
-booleschen Kontexten verwendet werden; dabei gilt `0` als falsch, jeder andere Wert
-als wahr. Lispy übernimmt diese Truthiness-Regel für Integerwerte.
-
-Unsere Typregeln erlauben für `if` sowohl `bool`- als auch `int`-Bedingungen. Der
-Interpreter wertet `bool` direkt aus und behandelt `0` als falsch sowie andere
-Integerwerte als wahr.
 :::
-::::
 
-\bigskip
+# L-Fun: Eingebaute (native) Funktionen
 
 ::: notes
-Auch Schleifen sind mit `times` möglich:
+Wir können den Usern im Interpreter Funktionen bereitstellen:
 :::
 
 ``` clojure
-(times 3 (i) (print i))     ;; 0 1 2
-```
-
-:::::: notes
-Der Ausdruck hinter `times` gibt an, wie oft die Schleife durchlaufen werden soll.
-Die Auswertung des Ausdrucks muss entsprechend einen Integerwert ergeben. Danach
-folgt ein Variablenname, über den man in den nachfolgenden Statements der Schleife
-auf den Zählindex zugreifen kann. Für die Zählvariable wird kein Typ angegeben; sie
-hat implizit den Typ `int`.
-
-::: tip
-Wenn der Zählerausdruck zu einer negativen Zahl oder 0 evaluiert, dann wird die
-Schleife nicht vom Interpreter ausgeführt.
-:::
-
-::: tip
-Im Beispiel wurde zur Demonstration die im Lispy-Interpreter **eingebaute Funktion**
-`print()` genutzt. Wir werden in L-Fun die Konzepte von Funktionen und eingebauten
-("nativen") Funktionen kennenlernen.
-:::
-
-::: important
-Variablen sind in Lispy unveränderlich gebunden, d.h. es gibt keine Zuweisung und
-der Wert von Variablen kann nicht verändert werden. Damit lassen sich die
-klassischen Schleifenkonstrukte wie `for` und `while` zwar prinzipiell darstellen,
-aber so richtig sinnvoll sind sie nicht, da beide Kontrollstrukturen auf
-veränderbaren Variablen basieren. D.h. unsere `while`-Schleife könnte zwar die
-Bedingung abfragen, aber da wir die eingesetzte Variable nicht mehr ändern können,
-würde diese Schleife entweder nie (Bedingung ist falsch) oder "ewig" (Bedingung ist
-wahr) laufen ...
-
-Wir werden in L-Fun sehen, wie wir klassische `for`- und `while`-Schleifen mit Hilfe
-rekursiver Funktionen modellieren können.
-
-In **Mini-C++** sind Variablen **mutable**. Hier machen die klassischen `for`- und
-`while`-Schleifen wieder mehr Sinn, weshalb wir diese dort einbauen. Zudem werden
-wir `for`-Schleifen nach dem Parsen in `while`-Schleifen im AST umbauen, so dass der
-Interpreter gar keine `for`-Schleifen kennen muss. Das ist ein Beispiel für
-**Desugaring** (Auflösen von syntaktischem "Zucker").
-:::
-::::::
-
-# L-Fun: Beispiel Rekursive Funktion
-
-::: notes
-Da wir nun boolesche Werte haben, können wir auch Verzweigungen wie `if`/`else`
-einbauen:
-:::
-
-``` clojure
-(def x : int 10)
-
-(if (< 1 x) 1 (else 2))     ;; 1
-
-(if x 1 (else 2))           ;; 1
-(if 0 1 (else 2))           ;; 2
+(print 42)      ;; print : int -> void
 ```
 
 :::: notes
-Die Form ist `(if cond ifbranch (else elsebranch))`. Dabei ist der `else`-Zweig
-optional.
-
-::: important
-## Truthiness
-
-Die Bedingung `cond` **kann** in Lispy ein **boolescher Ausdruck** sein. Aber auch
-andere Werte (wir kennen im Moment nur Integer und Booleans) können wie in der
-Programmiersprache C als "*truthy*" ausgewertet werden: In C können Integerwerte in
-booleschen Kontexten verwendet werden; dabei gilt `0` als falsch, jeder andere Wert
-als wahr. Lispy übernimmt diese Truthiness-Regel für Integerwerte.
-
-Unsere Typregeln erlauben für `if` sowohl `bool`- als auch `int`-Bedingungen. Der
-Interpreter wertet `bool` direkt aus und behandelt `0` als falsch sowie andere
-Integerwerte als wahr.
-:::
+Die Funktion `print : int -> void` ist eine im Interpreter eingebaute Funktion. User können diese in Lispy direkt nutzen.
 ::::
 
-\bigskip
+
+
+
+# L-Fun: Funktionen und Scopes
 
 ::: notes
-Auch Schleifen sind mit `times` möglich:
+Funktionskörper bilden einen eigenen lokalen Scope:
 :::
 
 ``` clojure
-(times 3 (i) (print i))     ;; 0 1 2
+(def x : int 10)
+(defn foo () : int
+    (return (+ x 1)))           ;; global x
+
+(foo)
+
+
+(defn bar () : int
+    (def x : int 100)
+    (return (+ x 1)))           ;; local x
+
+(bar)
+
+
+(defn wuppie (x:int) : int      ;; parameter x
+    (def x : int 100)
+    (return (+ x 1)))           ;; local x
+
+(wuppie 3)
 ```
 
-:::::: notes
-Der Ausdruck hinter `times` gibt an, wie oft die Schleife durchlaufen werden soll.
-Die Auswertung des Ausdrucks muss entsprechend einen Integerwert ergeben. Danach
-folgt ein Variablenname, über den man in den nachfolgenden Statements der Schleife
-auf den Zählindex zugreifen kann. Für die Zählvariable wird kein Typ angegeben; sie
-hat implizit den Typ `int`.
+:::: notes
+Wie bereits in L-Var beim `let`-Statement kann man Funktionen als lokalen Scope betrachten. Wir können also aus dem Funktionskörper
+heraus die Variablen im umgebenden Scope "sehen" und auch mit neuen lokalen Variablen verdecken.
+
+Zwischen dem umgebenden Scope und dem Scope für den Funktionskörper verbirgt sich noch ein weiterer lokaler Scope, in
+dem die Parameter einer Funktion gebunden werden.
+:::
+
+
+# L-Fun: Rekursive Funktion
+
+::: notes
+Funktionen können sich rekursiv aufrufen:
+:::
+
+``` clojure
+(defn fact ((n : int)) : int
+    (if (== n 0)
+        (return 1)
+        (else (return (* n (fact (- n 1)))))))
+
+(fact 5)
+```
+
+::: notes
+Für jeden Aufruf muss der lokale Scope für den Funktionskörper neu angelegt werden. Erst bei Abschluss der Rekursion
+bauen sich diese Scopes wieder ab - entsprechend muss man hier auf eine funktionierende Abbruchbedingung achten.
 
 ::: tip
-Wenn der Zählerausdruck zu einer negativen Zahl oder 0 evaluiert, dann wird die
-Schleife nicht vom Interpreter ausgeführt.
+## Exkurs Tail Recursion
+
+In funktionalen Sprachen wird der rekursive Aufruf, der ganz am Ende steht, oft besonders behandelt: Hier muss in
+der Funktion nach der Rückkehr aus der Rekursion ja nichts mehr gemacht werden. Damit kann man den Scope (präziser: das
+Environment) direkt beim rekursiven Aufruf freigeben und nicht erst bei der Rückkehr aus der Rekursion und bei Beendigung
+des aktuellen Aufrufs. Dies nennt man auch *Tail Recursion* - der rekursive Aufruf ist das letzte Statement in der Funktion.
+
+Da bei uns Java als Hostsprache und die JVM als Laufzeitumgebung dient, wird dieses Konzept nicht unterstützt. Wir könnten
+es über passende Konstrukte in unserem Interpreter modellieren, aber das würde den Rahmen für dieses Semester etwas sprengen.
 :::
-
-::: tip
-Im Beispiel wurde zur Demonstration die im Lispy-Interpreter **eingebaute Funktion**
-`print()` genutzt. Wir werden in L-Fun die Konzepte von Funktionen und eingebauten
-("nativen") Funktionen kennenlernen.
 :::
-
-::: important
-Variablen sind in Lispy unveränderlich gebunden, d.h. es gibt keine Zuweisung und
-der Wert von Variablen kann nicht verändert werden. Damit lassen sich die
-klassischen Schleifenkonstrukte wie `for` und `while` zwar prinzipiell darstellen,
-aber so richtig sinnvoll sind sie nicht, da beide Kontrollstrukturen auf
-veränderbaren Variablen basieren. D.h. unsere `while`-Schleife könnte zwar die
-Bedingung abfragen, aber da wir die eingesetzte Variable nicht mehr ändern können,
-würde diese Schleife entweder nie (Bedingung ist falsch) oder "ewig" (Bedingung ist
-wahr) laufen ...
-
-Wir werden in L-Fun sehen, wie wir klassische `for`- und `while`-Schleifen mit Hilfe
-rekursiver Funktionen modellieren können.
-
-In **Mini-C++** sind Variablen **mutable**. Hier machen die klassischen `for`- und
-`while`-Schleifen wieder mehr Sinn, weshalb wir diese dort einbauen. Zudem werden
-wir `for`-Schleifen nach dem Parsen in `while`-Schleifen im AST umbauen, so dass der
-Interpreter gar keine `for`-Schleifen kennen muss. Das ist ein Beispiel für
-**Desugaring** (Auflösen von syntaktischem "Zucker").
-:::
-::::::
 
 # L-Fun: Beispiel While-Schleife mit rekursiven Funktionen
 
 ::: notes
-Da wir nun boolesche Werte haben, können wir auch Verzweigungen wie `if`/`else`
-einbauen:
+Wir haben in Lispy keine Zuweisung. Entsprechend hatten wir auch keine klassischen Schleifen modelliert, da diese eine
+modifizierbare Bedingung (Variable) brauchen, und wir hatten uns mit dem `times`-Konzept beholfen. Dort hat der Interpreter
+einen angegebenen Namen pro Durchlauf an den vom Interpreter verwalteten Zähler gebunden.
+
+Mit rekursiven Funktionen können wir aber die Funktion einer `while`-Schleife modellieren:
 :::
 
 ``` clojure
-(def x : int 10)
+(defn countdown ((n:int)) : int
+    (if (< n 1)
+        (print 42)
+        (else
+            (print n)
+            (return (countdown (- n 1))))))
 
-(if (< 1 x) 1 (else 2))     ;; 1
+(countdown 5)
 
-(if x 1 (else 2))           ;; 1
-(if 0 1 (else 2))           ;; 2
+
+(defn sumto ((n:int) (acc:int)) : int
+    (if (< n 1)
+        (return acc)
+        (else
+            (return (sumto (- n 1) (+ acc n))))))
+
+(sumto 5 0)
 ```
-
-:::: notes
-Die Form ist `(if cond ifbranch (else elsebranch))`. Dabei ist der `else`-Zweig
-optional.
-
-::: important
-## Truthiness
-
-Die Bedingung `cond` **kann** in Lispy ein **boolescher Ausdruck** sein. Aber auch
-andere Werte (wir kennen im Moment nur Integer und Booleans) können wie in der
-Programmiersprache C als "*truthy*" ausgewertet werden: In C können Integerwerte in
-booleschen Kontexten verwendet werden; dabei gilt `0` als falsch, jeder andere Wert
-als wahr. Lispy übernimmt diese Truthiness-Regel für Integerwerte.
-
-Unsere Typregeln erlauben für `if` sowohl `bool`- als auch `int`-Bedingungen. Der
-Interpreter wertet `bool` direkt aus und behandelt `0` als falsch sowie andere
-Integerwerte als wahr.
-:::
-::::
-
-\bigskip
 
 ::: notes
-Auch Schleifen sind mit `times` möglich:
+
+:::
+
+# L-Fun: Defaultparameter
+
+::: notes
+Die Parameter unserer Lispy-Funktionen können Defaultwerte haben. Dabei spielt die Position der Parameter mit Defaultwert
+in der Parameterliste keine Rolle:
 :::
 
 ``` clojure
-(times 3 (i) (print i))     ;; 0 1 2
+(def x : int 1)
+(defn f ((x:int) (y:int 42)) : int (return (+ y x)))
+
+(f 2 3)
+(f 2)
+(f)
 ```
 
-:::::: notes
-Der Ausdruck hinter `times` gibt an, wie oft die Schleife durchlaufen werden soll.
-Die Auswertung des Ausdrucks muss entsprechend einen Integerwert ergeben. Danach
-folgt ein Variablenname, über den man in den nachfolgenden Statements der Schleife
-auf den Zählindex zugreifen kann. Für die Zählvariable wird kein Typ angegeben; sie
-hat implizit den Typ `int`.
-
-::: tip
-Wenn der Zählerausdruck zu einer negativen Zahl oder 0 evaluiert, dann wird die
-Schleife nicht vom Interpreter ausgeführt.
+::: notes
+Beim Aufruf werden die Parameter von links her an die übergebenen Werte gebunden. Wenn weniger Argumente übergeben
+werden als Parameter vorhanden sind, werden die restlichen Parameter mit ihren Defaultwerten belegt. Wenn dabei ein Parameter
+keinen Default hat, ist dies ein Fehler und muss vom Typechecker zurückgewiesen werden.
 :::
 
-::: tip
-Im Beispiel wurde zur Demonstration die im Lispy-Interpreter **eingebaute Funktion**
-`print()` genutzt. Wir werden in L-Fun die Konzepte von Funktionen und eingebauten
-("nativen") Funktionen kennenlernen.
+
+# L-Fun: Hoisting (Pseudo Forwärtsdeklaration)
+
+::: notes
+Oft hat man die Situation, dass eine Funktion aufgerufen wird, bevor sie im Code definiert wird. Im folgenden
+Beispiel rufen sich `foo()` und `bar()` gegenseitig auf:
 :::
 
-::: important
-Variablen sind in Lispy unveränderlich gebunden, d.h. es gibt keine Zuweisung und
-der Wert von Variablen kann nicht verändert werden. Damit lassen sich die
-klassischen Schleifenkonstrukte wie `for` und `while` zwar prinzipiell darstellen,
-aber so richtig sinnvoll sind sie nicht, da beide Kontrollstrukturen auf
-veränderbaren Variablen basieren. D.h. unsere `while`-Schleife könnte zwar die
-Bedingung abfragen, aber da wir die eingesetzte Variable nicht mehr ändern können,
-würde diese Schleife entweder nie (Bedingung ist falsch) oder "ewig" (Bedingung ist
-wahr) laufen ...
+``` clojure
+(defn foo ((n : int)) : int
+  (if (== n 0)
+    (return 0)
+    (else (return (bar (- n 1))))))
 
-Wir werden in L-Fun sehen, wie wir klassische `for`- und `while`-Schleifen mit Hilfe
-rekursiver Funktionen modellieren können.
+(defn bar ((n : int)) : int
+  (if (== n 0)
+    (return 1)
+    (else (return (foo (- n 1))))))
 
-In **Mini-C++** sind Variablen **mutable**. Hier machen die klassischen `for`- und
-`while`-Schleifen wieder mehr Sinn, weshalb wir diese dort einbauen. Zudem werden
-wir `for`-Schleifen nach dem Parsen in `while`-Schleifen im AST umbauen, so dass der
-Interpreter gar keine `for`-Schleifen kennen muss. Das ist ein Beispiel für
-**Desugaring** (Auflösen von syntaktischem "Zucker").
+
+(foo 4)         ;; (foo 3) -> (bar 2) -> (foo 1) -> (bar 0) -> 1
+```
+
+::: notes
+Da sich die Funktionen gegenseitig aufrufen, gibt es ein Problem beim Auflösen der Namen und auch beim Evaluieren der
+Aufrufe: In `foo()` ist `bar()` noch nicht bekannt!
+
+In Sprachen wie C begegnet man diesem Problem mit der **Forward Declaration**. Dabei gibt man nur die Signatur der Funktion
+an und kann sie dann benutzen (aufrufen). Irgendwann muss in dem Scope dann aber auch genau eine Definition der Funktion
+(also mit Funktionskörper) kommen ... (siehe Übungsblatt).
 :::
-::::::
-
-# L-Fun: Beispiel Defaultparameter
 
 
-# L-Fun: Beispiel Forwärtsdeklaration
+# L-Fun: Closures
+
+::: notes
+
+:::
+
+``` clojure
+(defn makeAdder ((n:int)) : ((int) -> int)
+    (defn add ((x:int)) : int
+        (return (+ n x)))
+    (return add))
+
+(def addFive : ((int) -> int) (makeAdder 5))
+
+(addFive 3)
+
+(makeAdder 5)
+((makeAdder 5) 3)
+```
+
+::: notes
+
+:::
 
 
 # L-Fun Konkrete Syntax
@@ -351,7 +308,7 @@ eform ::= '(' eform eform* ')'
 sform ::= '(' 'defn' ID '(' param* ')' ':' type sform+ ')'
         | '(' 'return' eform ')'
 param ::= '(' ID ':' type eform? ')'
-type  ::= 'void'
+type  ::= 'void' | '(' '(' type* ')' '->' type ')'
 
 lfun  ::= sform* EOF
 ```
@@ -374,26 +331,14 @@ eform ::= '(' eform eform* ')'
 sform ::= '(' 'defn' ID '(' param* ')' ':' type sform+ ')'
         | '(' 'return' eform ')'
 param ::= '(' ID ':' type eform? ')'
-type  ::= 'void'
+type  ::= 'void' | '(' '(' type* ')' '->' type ')'
 
 lfun  ::= sform* EOF
 ```
 :::
 
 :::: notes
-Wir führen hier den Typ `bool` ein. Als Werte erlauben wir die Literale `true` und
-`false`, die für sich bereits Expressions (`eform`) sind. Darüber hinaus gibt es
-neue Expressions, um zwei Ausdrücke auf größer/kleiner und Gleichheit vergleichen zu
-können.
 
-Die Schleife mit `times` und die Verzweigung mit `if`/`else` sind in Lispy
-Statements, d.h. sie ergeben jeweils keinen Wert. Es gibt Sprachen, wo
-beispielsweise `if` wie eine Expression genutzt werden kann.
-
-::: tip
-**Hinweis**: Aus der konkreten Syntax kann man wieder die ANTLR-Grammatik ableiten
-bzw. ergänzen.
-:::
 ::::
 
 # L-Fun: Abstrakte Syntax
@@ -411,51 +356,24 @@ Expr  = MulExpr(Expr, Expr) | DivExpr(Expr, Expr)
 ---
 Expr  = VarExpr(String)
 Stmt  = ExprStmt(Expr) | VarDecl(String, Type, Expr?) | BlockStmt([Stmt])
-Stmt  = AssignStmt(Expr, Expr)  // C-Var only
 Type  = IntType
 ---
 Expr  = BoolLiteral(Bool) | LessThanExpr(Expr, Expr) | GreaterThanExpr(Expr, Expr)
       | EqualsExpr(Expr, Expr) | NotEqualsExpr(Expr, Expr)
-Stmt  = IfStmt(Expr, BlockStmt([Stmt], BlockStmt([Stmt]) | TimesStmt(Expr, String, BlockStmt([Stmt])
-Stmt  = WhileStmt(Expr, BlockStmt([Stmt])  // C-Var only
+Stmt  = IfStmt(Expr, BlockStmt([Stmt], BlockStmt([Stmt])
+      | TimesStmt(Expr, String, BlockStmt([Stmt])
 Type  = BoolType
 ---
 
 Expr  = CallExpr(Expr, [Expr])
 Stmt  = ReturnStmt(Expr) | FunDecl(String, Type, [VarDecl], BlockStmt([Stmt]))
-Type  = VoidType
+Type  = VoidType | FunType([Type], Type)
 
 Lfun  = [Stmt]
 ```
 
 ::::: notes
-::: tip
-## Designentscheidung
 
-Der AST-Knoten für ein `if`-Statement muss drei Dinge repräsentieren: die Bedingung,
-die Statements für den `then`-Zweig, und die Statements für den `else`-Zweig. Für
-die beiden Zweige eignet sich jeweils ein `BlockStmt`, da die jeweiligen Statements
-in einem lokalen Scope ausgeführt werden sollen. Das `BlockStmt` erzeugt im Resolver
-und Interpreter jeweils einen neuen lokalen Scope beziehungsweise ein neues
-Environment.
-
-Der `else`-Zweig im `if` ist in der konkreten Grammatik optional.
-
-Wir könnten das entsprechend mit einem `Optional<BlockStmt>` in der API
-berücksichtigen für den `else`-Zweig. Allerdings zieht das dann in den nachfolgenden
-Bausteinen eine entsprechende Sonderbehandlung nach sich (vgl. den Umgang mit dem
-optionalen Initialisierungsausdruck für `VarDecl`).
-
-Wir können einen abwesenden `else`-Zweig aber auch einfach über ein `BlockStmt` mit
-einer leeren Liste repräsentieren. Wenn der `else`-Zweig vorhanden ist, dann ist die
-Liste des `BlockStmt` mit den Statements im `else`-Zweig befüllt. Damit brauchen wir
-keine Sonderbehandlung ...
-:::
-
-::: tip
-**Hinweis**: Daraus leiten wir wieder Klassen für den AST ab und ergänzen die
-bisherigen Klassen.
-:::
 :::::
 
 
