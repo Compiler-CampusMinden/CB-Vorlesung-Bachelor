@@ -143,11 +143,9 @@ die zum Definitionszeitpunkt sichtbaren Namen geben.
 In Vorgriff auf die *builtin* Funktionen legen wir ein gemeinsames Interface
 `Callable` an, welches ein `Value` ist.
 
-Außerdem brauchen wir zur Laufzeit noch einen Wert für den neuen Typ `void`. Der Typ
-hat an sich gar keine Werte (das ist gerade die Bedeutung von "*void*"), aber
-irgendetwas müssen wir in unseren Environments speichern. Also definieren wir ein
-Enum mit genau einem Wert `UNIT`, den wir immer für `void`-Werte in unseren
-Environments einsetzen.
+Außerdem brauchen wir zur Laufzeit noch einen Wert für den neuen Typ `void`. Auf
+Sprachebene liefert etwas vom Typ `void` keinen nutzbaren Wert; intern repräsentiert
+`UnitVal.UNIT` das abgeschlossene Ausführen einer `void`-Funktion
 :::
 
 ``` java
@@ -307,11 +305,27 @@ missbrauchen, aber in diesem Fall führt das zu einer überraschend einfachen L�
 im Interpreter.
 
 Schritt 1: Wir definieren eine neue Exception, die ein `Value` kapseln kann:
+
+``` java
+public class ReturnSignal extends RuntimeException {
+    public Value value;
+
+    public ReturnSignal(Value v) {
+        value = v;
+    }
+
+    public Value value() {
+        return value;
+    }
+}
+```
 :::
 
+::: slides
 ``` java
 public class ReturnSignal extends RuntimeException { public Value value; }
 ```
+:::
 
 \bigskip
 
@@ -346,7 +360,7 @@ protected Value apply(FunVal fn, List<Value> args) {
 }
 ```
 
-::: notes
+:::: notes
 Wenn beim Ausführen des Funktionskörpers die neue `ReturnSignal` geworfen wurde,
 dann fangen wir sie und geben den darin verpackten Wert als Ergebnis des
 Funktionsaufrufs zurück. Wenn es kein Ergebnis gab (`void`-Funktionen ...), dann
@@ -354,7 +368,23 @@ liefern wir `UNIT` zurück als `void`-Wert.
 
 In jedem Fall müssen wir das Environment auf das vor dem Funktionsaufruf geltende
 zurücksetzen. Das kann man in Java prima mit dem `finally` erledigen.
+
+::: tip
+Bei der Interpretation eines `BlockStmt` haben wir eine ähnliche Situation, wo wir
+ein neues Environment erzeugen, dann die Statements untersuchen bzw. ausführen und
+schließlich das Environment wieder auf das ursprünglichen Environment zurücksetzen
+müssen.
+
+Auch hier *könnten* wir sicherheitshalber mit `try`/`finally` arbeiten - aber es ist
+hier nicht notwendig, da wir das `ReturnSignal` nur bei einem Funktionsaufruf
+erwarten und dort garantiert das Environment aufräumen.
+
+Wenn im `BlockStmt` eine Exception auftritt, haben wir einen echten Fehler in
+unserem Interpreter. Da wir aber keine Fehlerbehandlung aufgebaut haben und den
+kompletten Interpreter im Fehlerfall einfach abbrechen, lohnt sich auch das
+Aufräumen der Environments nicht und macht nur den Code unübersichtlich.
 :::
+::::
 
 # Spiegeln im Nameresolver
 
