@@ -313,15 +313,15 @@ vorherigen Aufrufe der Reihe nach fortgesetzt.
 
 Bei den Environment-Referenzen haben wir eine lexikalische Verschachtelung:
 
-                       +---------------------------------+
-                       | Global Environment              |
-                       | fact -> Funktionswert           |
-                       +---------------------------------+
-                          ^        ^        ^         ^
-                          |        |        |         |
-                        definiert in allen fact-Aufrufen
-                          |        |        |         \
-                   +------+        |        +-----+    +-------------+
+                       +----------------------------------+
+                       | Global Environment               |
+                       | fact -> Funktionswert            |
+                       +----------------------------------+
+                          ^        ^        ^          ^
+                          |        |        |          |
+                         definiert in allen fact-Aufrufen
+                          |        |        |           \
+                   +------+        |        +-----+      +-----------+
                    |               |              |                  |
            +-------------+   +-------------+   +-------------+   +-------------+
            | fact(3)     |   | fact(2)     |   | fact(1)     |   | fact(0)     |
