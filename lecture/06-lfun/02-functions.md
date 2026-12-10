@@ -154,7 +154,8 @@ Sprachebene liefert etwas vom Typ `void` keinen nutzbaren Wert; intern repräsen
 
 ``` java
 public interface Callable extends Value {}
-public record FunVal(List<VarDecl> params, BlockStmt body, Env closureEnv) implements Callable {}
+public record FunVal(List<VarDecl> params, BlockStmt body, Env closureEnv)
+    implements Callable {}
 
 public enum UnitVal implements Value { UNIT }
 ```
@@ -215,7 +216,7 @@ eigentliche Interpretation der Funktion.
             yield switch (fn) {
                 case FunVal f -> apply(f, as);
                 case NativeFunVal nf -> nf.apply(as);
-                default -> throw new RuntimeException("(internal error) expected function");
+                default -> throw new RuntimeException("expected function");
             };
         }
 
@@ -273,7 +274,7 @@ protected Value apply(FunVal fn, List<Value> args) {
     env = new Env(fn.closureEnv());  // parameter scope
 
     // fill args list with default params (if needed)
-    List<Value> as = Stream.concat( args.stream(), fn.params().stream().skip(args.size())
+    List<Value> as = Stream.concat(args.stream(), fn.params().stream().skip(args.size())
                         .map(VarDecl::init).map(Optional::orElseThrow).map(this::eval)
                      ).toList();
 
@@ -331,7 +332,8 @@ public class ReturnSignal extends RuntimeException { public Value value; }
 ```
 :::
 
-\bigskip
+\smallskip
+\pause
 
 ::: notes
 Schritt 2: Beim Interpretieren eines `ReturnStmt` lösen wir diese Exception aus und
@@ -347,7 +349,8 @@ verpacken darin den berechneten Rückgabewert:
 }
 ```
 
-\bigskip
+\smallskip
+\pause
 
 ::: notes
 Schritt 3: Im `CallExpr` müssen wir diese Exception fangen:
@@ -472,19 +475,14 @@ Für den `NameResolverLfun` könnte das so aussehen:
 :::
 
 ``` java
-// NameResolverLfun
 @Override public SemaInfo resolve(List<Stmt> stmts, SemaInfo semaInfo) {
     funStack = new ArrayDeque<>();
-
     hoistFunctions(stmts, semaInfo.globalScope); // pseudo forward declarations
     return super.resolve(stmts, semaInfo);
 }
 ```
 
-\smallskip
-
 ``` java
-    // resolve(Stmt stmt):
     case BlockStmt(var s) -> {
         beginScope();
         hoistFunctions(s, scope); // pseudo forward declarations
@@ -492,8 +490,6 @@ Für den `NameResolverLfun` könnte das so aussehen:
         endScope();
     }
 ```
-
-\smallskip
 
 ``` java
 protected void hoistFunctions(List<Stmt> stmts, Scope scope) {
@@ -571,7 +567,6 @@ Interessanter ist die Prüfung einer `CallExpr`:
 :::
 
 ``` java
-    // Type check(Expr expr)
     case CallExpr(Expr callee, List<Expr> args) -> {
         Type calleeType = check(callee);
         if (!(calleeType instanceof FunType(var params, var ft)))
@@ -602,10 +597,7 @@ so lang sein muss wie die Parameterliste. Zusätzlich müssen die Typen paarweis
 kompatibel sein.
 :::
 
-\smallskip
-
 ``` java
-    // Type check(Expr expr)
     case VarExpr e -> {
         Stmt decl = sema.decls.get(e).decl();
         yield switch (decl) {
