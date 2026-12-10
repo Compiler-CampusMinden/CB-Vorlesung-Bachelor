@@ -499,7 +499,7 @@ protected void hoistFunctions(List<Stmt> stmts, Scope scope) {
 }
 ```
 
-::: notes
+:::: notes
 Im `InterpreterLfun` gehen wir ähnlich vor, nur definieren wir hier das `FunVal` im
 aktuellen Environment:
 
@@ -540,7 +540,22 @@ public class InterpreterLfun extends InterpreterLif {
     // ...
 }
 ```
+
+::: important
+Hoisting kann verändern, bei welcher Deklaration ein Namenskonflikt auffällt und auf
+welche Deklaration die Fehlermeldung verweist.
+
+Angenommen, in einem Scope wird zunächst eine Variable `foo` und später eine
+Funktion `foo` definiert. Ohne Hoisting würde zuerst die Variable gebunden. Beim
+Verarbeiten der Funktionsdeklaration würde der Resolver dann eine doppelte Belegung
+feststellen und den Fehler der Funktionsdeklaration zuordnen. Mit Hoisting wird die
+Funktion bereits beim Betreten des Scopes gebunden. Wenn der Resolver anschließend
+die Variablendeklaration verarbeitet, erkennt er dort die doppelte Belegung und
+meldet den Fehler an der Variablendeklaration. Der Konflikt bleibt derselbe;
+lediglich die Reihenfolge der Bindungen - und damit gegebenenfalls die Zuordnung der
+Fehlermeldung - ändert sich.
 :::
+::::
 
 # Typechecker: Details zum Funktionsaufruf, Defaultparameter
 
@@ -708,34 +723,87 @@ Scoped Functions" sind sehr hilfreich.
 :::
 
 ::: challenges
-TODO anpassen
+**Closure: Definitions-Environment oder Aufruf-Environment**
 
-**Welche Bindung sieht die Closure?**
+Betrachten Sie das folgende Programm:
 
-Geben Sie ein kleines Lispy-Programm vor, in dem eine Funktion innerhalb eines
-Blocks definiert wird, einen Namen aus diesem Block liest und erst außerhalb des
-Blocks über eine Variable aufgerufen wird. Die Gruppen zeichnen Definitions-,
-Parameter- und Body-Environment und sagen voraus, welchen Wert der Aufruf liefert.
-Leitfrage für die Besprechung: Was ginge schief, wenn das Parameter-Environment
-stattdessen vom Environment der Aufrufstelle abstammte?
+``` clojure
+(def x : int 10)
 
-**Defaults Schritt für Schritt binden**
+(defn makeReader () : (() -> int)
+    (let ((x : int 20))
+        (defn readX () : int
+            (return x))
+        (return readX)))
 
-Geben Sie eine Funktion mit zwei Parametern vor, bei der der zweite Defaultausdruck
-den ersten Parameter verwendet, und lassen Sie die Funktion einmal mit einem und
-einmal mit zwei Argumenten aufrufen. Die Gruppen verfolgen den gezeigten
-`apply()`-Code und markieren die Stelle, an der der Aufruf mit nur einem Argument
-scheitert. Anschließend formulieren sie die nötige Reihenfolge als Pseudocode. So
-vertiefen sie unmittelbar den präsentierten Code, ohne neue Sprachfeatures
-einzuführen.
+(def readX : (() -> int) (makeReader))
 
-**Hoisting und Rückgabe prüfen**
+(let ((x : int 30))
+    (readX))
+```
 
-Geben Sie einen Block mit zwei gegenseitig rekursiven Funktionen vor, von denen eine
-die andere vor deren textueller Deklaration erwähnt; ergänzen Sie ein `return`
-innerhalb einer Funktion und eines außerhalb. Die Gruppen markieren, wann
-Funktionsnamen gebunden werden, welche `return`-Anweisung zulässig ist und an
-welcher Stelle der Resolver die zweite Funktionsdeklaration nicht erneut binden
-darf. Für die Diskussion genügt eine Scope-Skizze; es ist keine vollständige
-Implementierung nötig.
+1.  Zeichnen Sie die relevanten Environments zum Zeitpunkt der Definition und zum
+    Zeitpunkt des Aufrufs von `readX`.
+2.  Markieren Sie, welches Environment `readX` als Closure speichert.
+3.  Welchen Wert liefert `(readX)`? Begründen Sie Ihre Antwort anhand der
+    Environment-Kette.
+4.  Was wäre anders, wenn das Parameter-Environment von `readX` ein Kind des
+    Environments an der Aufrufstelle wäre?
+
+**Defaultwerte: Reihenfolge beim Binden**
+
+Betrachten Sie:
+
+``` clojure
+(defn addOffset ((x:int) (y:int (+ x 1))) : int
+    (return (+ x y)))
+
+(addOffset 10)
+```
+
+1.  Verfolgen Sie den Aufruf `(addOffset 10)` mit dieser Reihenfolge. In welchem
+    Environment wird `(+ x 1)` ausgewertet? Ist `x` zu diesem Zeitpunkt bereits
+    gebunden?
+2.  Was ergibt die Auswertung, wenn die Parameter stattdessen der Reihe nach
+    gebunden werden?
+3.  Formulieren Sie den Binde- und Auswertungsablauf als Pseudocode. Verwenden Sie
+    dabei zunächst das Argument für `x` und werten Sie danach den Defaultwert für
+    `y` aus.
+
+**Hoisting, Resolver und Environment-Kette**
+
+Betrachten Sie:
+
+``` clojure
+(defn even ((n:int)) : bool
+    (if (== n 0)
+        (return true)
+        (else (return (odd (- n 1))))))
+
+(defn odd ((n:int)) : bool
+    (if (== n 0)
+        (return false)
+        (else (return (even (- n 1))))))
+
+(even 4)
+```
+
+Zusätzlich betrachten Sie diesen fehlerhaften Ausschnitt:
+
+``` clojure
+(defn outside () : int
+    (return 1))
+
+(return 2)
+```
+
+1.  Für `even` und `odd`: Erklären Sie, warum der Aufruf von `odd` innerhalb von
+    `even` auch dann aufgelöst werden kann, wenn `odd` im Programmtext noch nicht
+    verarbeitet wurde.
+2.  Skizzieren Sie, welche Einträge beim Betreten des globalen Scopes im Resolver
+    und im Interpreter vorab angelegt werden.
+3.  Erklären Sie, warum der Interpreter die `FunVal`-Werte vor der normalen
+    Ausführung der Statements benötigt.
+4.  Für den zweiten Ausschnitt: Welche `return`-Anweisung muss der Resolver
+    zurückweisen, und woran erkennt er das?
 :::
