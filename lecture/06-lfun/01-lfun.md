@@ -1038,4 +1038,12 @@ Gegeben sei:
 2.  Woher stammen beim Aufruf von `addFive` die Werte für `n` und `x`?
 3.  Zeichnen Sie die AST-Struktur des letzten Ausdrucks: Welche `CallExpr` ist
     *Callee* der äußeren `CallExpr`?
+
+**Schleife vs. rekursive Funktion**
+
+Im Skript wurde gezeigt, wie man mit einer rekursiven Funktion die Funktionalität
+einer `while`-Schleife modellieren kann.
+
+Diskutieren Sie: Welche der beiden Varianten hat welche Auswirkungen auf unsere
+Pipeline?
 :::
