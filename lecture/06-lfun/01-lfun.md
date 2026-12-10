@@ -473,7 +473,7 @@ Position der Parameter mit Defaultwert in der Parameterliste keine Rolle:
 (f)             ;; error
 ```
 
-::: notes
+:::: notes
 Bei jedem Aufruf werden die Parameter von *links her* an die übergebenen Werte
 gebunden.
 
@@ -492,8 +492,16 @@ Parameter-Scope ist ein Kind des Definitions-Environments der Funktion. Entsprec
 könnten Ausdrücke auf Namen im Definitions-Scope verweisen oder auf weiter links
 stehende Parameter referenzieren, da diese vorher gebunden werden.
 
-Benannte Argumente kennt Lispy nicht.
+::: important
+**Wichtig**: Während der Ausdruck für die **Funktion** (oft einfach die `VarExpr`
+mit dem Funktionsnamen) und die **Argumente** im **aktuellen Environment**
+ausgewertet werden, müssen die Werte für die **Defaultparameter im Parameter-Scope**
+(neues lokales Environment mit dem Definitions-Environment der Funktion als
+Parent-Environment) ausgewertet werden.
 :::
+
+Benannte Argumente kennt Lispy nicht.
+::::
 
 # L-Fun: Hoisting vs. Vorwärtsdeklaration
 
