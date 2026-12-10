@@ -4,30 +4,29 @@ title: "L-Fun: Überblick, Syntax und AST"
 ---
 
 ::: tldr
-TODO anpassen
+L-Fun erweitert Lispy um benutzerdefinierte Funktionen, Funktionsaufrufe und
+`return`. Eine Funktionsdefinition mit `defn` legt einen Namen, Parameter mit Typen,
+einen Rückgabetyp und einen Funktionskörper fest. Parameter bezeichnen lokale
+Bindungen der Funktion; Argumente sind die beim Aufruf übergebenen Ausdrücke.
+Funktionen können auch den Rückgabetyp `void` haben und am Ende ihres Körpers ohne
+Rückgabewert enden.
 
-L-If erweitert Lispy um boolesche Werte, Vergleiche, Verzweigungen und die Schleife
-`times`.
+Ein Funktionsaufruf ist ein Ausdruck: Sein erster Teilausdruck muss einen
+Funktionswert ergeben, die übrigen Teilausdrücke liefern die Argumente. Deshalb
+können sowohl benannte Funktionen als auch zurückgegebene Funktionen aufgerufen
+werden. Bei jedem Aufruf entstehen neue lokale Bindungen für Parameter und
+Funktionskörper. Namen werden lexikalisch aufgelöst; eine Funktion behält für
+spätere Aufrufe den Bezug zu ihrem Definitionskontext. So können lokale Funktionen
+als Closures auf Werte aus einem umgebenden Aufruf zugreifen, auch nachdem dieser
+Aufruf beendet ist.
 
-Die Literale `true` und `false` sind Ausdrücke des Typs `bool`. Vergleichsausdrücke
-wie `<`, `>`, `==` und `!=` liefern ebenfalls boolesche Werte.
-
-Die Anweisungen `if` und `times` sind Statements und liefern selbst keinen Wert. Ein
-`if` kann einen optionalen `else`-Zweig haben; im AST werden beide Zweige als
-`BlockStmt` repräsentiert, wobei ein fehlender `else`-Zweig zu einem leeren Block
-wird.
-
-In der gezeigten Interpretersemantik gelten boolesche Werte direkt als wahr oder
-falsch; Integerwerte gelten genau dann als falsch, wenn sie `0` sind (*Truthiness*).
-`times` wertet zunächst die Anzahl der Durchläufe aus und bindet in jedem Durchlauf
-eine neue Zählvariable vom Typ `int`. Jeder Durchlauf erhält ein eigenes lokales
-Environment für den Schleifenrumpf. Die neuen Sprachkonstrukte erfordern passende
-Erweiterungen der konkreten und abstrakten Syntax sowie der AST-Klassen.
-AST-Builder, Nameresolver und Interpreter können von den Implementierungen der
-vorherigen Sprachstufe erben und um die neuen Fälle ergänzt werden. Ausblick: In der
-nächsten Einheit wird ein Typechecker als neuer Baustein zwischen Nameresolver und
-Interpreter zusätzlich prüfen, ob Ausdrücke an den jeweiligen Stellen die erwarteten
-Typen besitzen.
+Parameter können Defaultausdrücke besitzen; fehlende Argumente werden nur für
+entsprechend belegte Parameter ersetzt. Durch Hoisting können Funktionen im
+jeweiligen Scope auch vor ihrer textuellen Definition bekannt sein, etwa bei
+wechselseitiger Rekursion. Eingebaute Funktionen wie `print` werden in Java
+implementiert, können in Lispy aber wie andere Funktionen aufgerufen werden.
+Konkrete Syntax und AST erhalten dafür Regeln für Definition, Aufruf, Rückgabe und
+Funktionstypen.
 :::
 
 # L-Fun: Funktionsdefinition, Rückgabe und Aufruf
@@ -721,28 +720,17 @@ Eingebaute Funktionen (builtins)](03-builtins.md) genauer an.
 
 # Wrap-up
 
-TODO anpassen
-
--   **Expression**:
-    -   `true` und `false` sind Literale vom Typ `bool`
-    -   Vergleiche liefern boolesche Werte; die Typregeln legen zulässige Operanden
-        fest
+-   `defn`: Funktion mit Parametern, Rückgabetyp und Body
+-   `return` beendet Funktionsaufruf, liefert Wert zurück
+-   Aufruf: `(f a)` [-\> `f` ist ein Ausdruck, dessen Wert eine Funktion sein muss;
+    `a` ist das übergebene Argument]{.notes}
 
 \smallskip
 
--   **Statements**:
-    -   `if` und `times` sind Statements
-    -   Fehlender `else`-Zweig: im AST als leeres `BlockStmt`
-    -   `times` bindet pro Durchlauf neue `int`-Zählvariable in lokalem Environment
-
-\smallskip
-
--   **AST-Builder, Nameresolver, Interpreter: ableiten und ergänzen**
-
-\bigskip
-
--   **Ausblick**: Typechecker prüft Typregeln (Bedingungen, Vergleiche,
-    Schleifenzähler)
+-   Aufruf erzeugt neue lokale Parameter- und Body-Bindungen
+-   Closure behält den Bezug zum lexikalischen Definitionskontext
+-   **Hoisting** macht Funktionsnamen im jeweiligen Scope vor ihrer Textstelle
+    bekannt
 
 ::: readings
 In [@Nystrom2021] kann man in Kapitel 10 "Functions" nachlesen. Auch die
@@ -751,71 +739,68 @@ Scoped Functions" sind sehr hilfreich.
 :::
 
 ::: outcomes
-TODO anpassen
-
--   k2: Ich kann erklären, wie boolesche Literale und Vergleichsausdrücke die
-    konkrete und abstrakte Syntax von Lispy erweitern.
--   k2: Ich kann erläutern, warum `if` und `times` als Statements modelliert werden
-    und wie ihre Zweige beziehungsweise Rümpfe im AST repräsentiert sind.
--   k2: Ich kann beschreiben, wie `times` mit einer lokalen Zählvariablen und einem
-    eigenen Scope pro Durchlauf interpretiert wird.
--   k3: Ich kann Lispy-L-If-Ausdrücke und -Statements in passende AST-Knoten
-    übersetzen.
--   k3: Ich kann die neuen Fälle eines AST-Builders, Nameresolvers oder Interpreters
-    anhand der vorhandenen L-Var-Implementierung ergänzen.
--   k4: Ich kann eine gegebene Typregel für Vergleiche oder Bedingungen auf kurze
-    Lispy-Ausdrücke anwenden und Typfehler begründen.
+-   k2: Ich kann Parameter und Argumente sowie Funktionsdefinition und
+    Funktionsaufruf voneinander unterscheiden.
+-   k2: Ich kann erklären, warum eine Closure auf den lexikalischen
+    Definitionskontext ihrer Funktion verweist.
+-   k2: Ich kann erläutern, wie Hoisting wechselseitige Funktionsaufrufe ermöglicht.
+-   k3: Ich kann Funktionsdefinitionen, Rückgaben und Aufrufe in Lispy den passenden
+    AST-Knoten zuordnen.
+-   k3: Ich kann für kurze Funktionsaufrufe die Bindung von Argumenten und
+    Defaultparametern bestimmen.
+-   k4: Ich kann bei einem Beispiel mit verschachtelten Funktionen zwischen
+    Aufrufreihenfolge und lexikalischer Sichtbarkeit unterscheiden.
 :::
 
 ::: challenges
-TODO anpassen
-
-**Von der Syntax zum AST**
+**Aufruf oder Definition?**
 
 Gegeben sei:
 
 ``` clojure
-(if (== (+ 1 2) 3)
-    (times 2 (i)
-      i)
-    (else
-      42))
+(defn twice ((x:int)) : int
+    (return (+ x x)))
+
+(def f : ((int) -> int) twice)
+(f 3)
 ```
 
-1.  Markieren Sie im Programm alle Expressions und Statements.
-2.  Skizzieren Sie einen Parse-Tree-Ausschnitt für den Vergleichsausdruck und das
-    `if`-Statement.
-3.  Zeichnen Sie den zugehörigen AST-Ausschnitt. Welche Knoten entstehen für die
-    Bedingung, die beiden Zweige und die Schleife?
+1.  Welche Formen sind Statements, welche sind Expressions?
+2.  Skizzieren Sie die AST-Knoten für die Definition von `twice`, die Definition von
+    `f` und den Aufruf `(f 3)`.
+3.  Warum enthält `CallExpr` als *Callee* einen Ausdruck und nicht nur einen
+    Funktionsnamen?
 
-**Optionaler Zweig, einheitlicher AST**
+**Defaultparameter: Welche Aufrufe passen?**
 
 Betrachten Sie:
 
 ``` clojure
-(if true
-    1)
+(defn combine ((x:int 10) (y:int)) : int
+    (return (+ x y)))
 ```
 
-1.  Wie sieht der AST für das `if`-Statement aus, wenn der `else`-Zweig fehlt?
-2.  Welche Vorteile hat es, den fehlenden Zweig als leeren `BlockStmt` darzustellen?
-3.  Welche Alternative könnte die AST-API verwenden, und welche Sonderbehandlungen
-    wären dann in späteren Compilerpässen nötig?
+Beurteilen Sie `(combine 2 3)`, `(combine 2)` und `(combine)`. Ordnen Sie bei jedem
+Aufruf vorhandene Argumente von links nach rechts den Parametern zu und markieren
+Sie anschließend fehlende Werte.
 
-**Schleifenrumpf und Scope**
+**Funktionswert und Closure lesen**
 
 Gegeben sei:
 
 ``` clojure
-(def x : int 7)
+(defn makeAdder ((n:int)) : ((int) -> int)
+    (defn add ((x:int)) : int
+        (return (+ n x)))
+    (return add))
 
-(times 3 (i)
-  (+ i x))
+(def addFive : ((int) -> int) (makeAdder 5))
+(addFive 3)
+((makeAdder 5) 3)
 ```
 
-1.  Skizzieren Sie die AST-Struktur des `times`-Statements.
-2.  Zeichnen Sie den Scope-Baum und ordnen Sie `i` und `x` ihren jeweiligen
-    Deklarationen zu.
-3.  Erklären Sie, warum `x` im Schleifenrumpf sichtbar ist und weshalb die
-    Zählvariable `i` nicht außerhalb des Schleifen-Scopes verfügbar sein sollte.
+1.  Welche Ausdrücke ergeben einen Integer, welche einen Funktionswert?
+2.  Woher stammen beim Aufruf von `addFive` die Werte für `n` und `x`?
+3.  Zeichnen Sie die AST-Struktur des letzten Ausdrucks: Welche `CallExpr` ist
+    *Callee* der äußeren `CallExpr`?
 :::
