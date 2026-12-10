@@ -13,8 +13,8 @@ Parametern, Körper und einer Referenz auf das Environment der Definition. Diese
 Referenz ermöglicht Closures: Eine Funktion kann später noch auf Namen aus ihrem
 Definitionskontext zugreifen.
 
-Beim Aufruf werden Callee und Argumente im aufrufenden Kontext ausgewertet. Für
-jeden Aufruf entsteht ein neues Parameter-Environment als Kind des eingefangenen
+Beim Aufruf werden Callee und Argumente im aufrufenden Kontext evaluiert. Für jeden
+Aufruf entsteht ein neues Parameter-Environment als Kind des eingefangenen
 Environments; der Funktionskörper erhält anschließend einen eigenen Kind-Scope.
 Übergebene Argumente und gegebenenfalls Defaultwerte werden den Parametern
 zugeordnet. Ein `return` beendet die Ausführung des Körpers durch ein internes
@@ -26,9 +26,9 @@ dass `return` nur innerhalb einer Funktion vorkommt. Durch Hoisting werden
 Funktionsnamen bereits beim Betreten eines Scopes gebunden, sodass auch Aufrufe vor
 der textuellen Deklaration und gegenseitige Rekursion möglich sind.
 
-Der Typechecker prüft Funktionstyp, Argumentzahl, Argumenttypen und Rückgabewert.
-Ausgelassene Argumente sind in dieser Modellierung nur bei einem direkt erkennbaren
-Aufruf einer `FunDecl` zulässig.
+Der Typechecker prüft Funktionstyp, Argumentzahl, Argumenttypen und die Typen der
+Rückgabeausdrücke. Ausgelassene Argumente sind in dieser Modellierung nur bei einem
+direkt erkennbaren Aufruf einer `FunDecl` zulässig.
 :::
 
 # Funktionen: Von der Eingabe zum AST
@@ -108,8 +108,10 @@ unsere Pipeline einbauen. Dabei gilt es einige Randbedingungen zu beachten:
             Aufrufkontext
         -   Parameter-Scope für Funktion anlegen, Parent: Definitions-Scope der
             Funktion
-        -   Default-Parameter in Parameter-Scope auswerten
-        -   Parameter und Argumente paarweise im Parameter-Scope binden
+        -   Default-Parameter in Parameter-Scope auswerten und Liste der
+            Argumentwerte ergänzen
+        -   Ausgewerteten Argumentwerte den Parametern zuordnen (paarweises Binden
+            im Parameter-Scope)
         -   Funktionskörper-Scope für Body anlegen, Parent: Parameter-Scope
         -   Körper der Funktion im Funktionskörper-Scope auswerten
     -   Native Funktionen wie `print()` sollen unterstützt werden -\> siehe [L-Fun:
@@ -120,7 +122,7 @@ unsere Pipeline einbauen. Dabei gilt es einige Randbedingungen zu beachten:
 -   Interessant, aber hier nicht betrachtet:
     -   Keine benannten Argumente
     -   Ausdrücke für Defaultparameter können sich nicht auf andere Parameter
-        beziehen
+        beziehen (Das ist ohnehin kein guter Programmier-Stil!)
     -   Prüfen, dass alle Kontrollflusswege durch eine nicht-`void`-Funktion ein
         passendes `return` haben
     -   Keine Vorwärtsdeklaration (stattdessen Hoisting, s.o.)
@@ -147,7 +149,7 @@ In Vorgriff auf die *builtin* Funktionen legen wir ein gemeinsames Interface
 
 Außerdem brauchen wir zur Laufzeit noch einen Wert für den neuen Typ `void`. Auf
 Sprachebene liefert etwas vom Typ `void` keinen nutzbaren Wert; intern repräsentiert
-`UnitVal.UNIT` das abgeschlossene Ausführen einer `void`-Funktion
+`UnitVal.UNIT` das abgeschlossene Ausführen einer `void`-Funktion.
 :::
 
 ``` java
@@ -365,8 +367,8 @@ protected Value apply(FunVal fn, List<Value> args) {
 :::: notes
 Wenn beim Ausführen des Funktionskörpers die neue `ReturnSignal` geworfen wurde,
 dann fangen wir sie und geben den darin verpackten Wert als Ergebnis des
-Funktionsaufrufs zurück. Wenn es kein Ergebnis gab (etwa bei `void`-Funktionen ...),
-dann liefern wir `UNIT` zurück als `void`-Wert.
+Funktionsaufrufs zurück. Wenn der Funktionskörper ohne ausgeführtes `return` endet -
+wie es bei einer void-Funktion vorgesehen ist - liefern wir `UNIT` zurück.
 
 In jedem Fall müssen wir das Environment auf das vor dem Funktionsaufruf geltende
 zurücksetzen. Das kann man in Java prima mit dem `finally` erledigen.
@@ -451,7 +453,7 @@ pusht man dieses Statement auf den Stack und holt es anschließend wieder herunt
     }
 ```
 
-# Hoisting
+# Hoisting von Funktionen
 
 ::: notes
 Hoisting macht pro Scope die Funktionsdefinitionen vorab bekannt, bevor irgendwelche
@@ -663,7 +665,7 @@ protected void checkFullArguments(List<Expr> args, List<Type> params) {
 ::: tip
 Die Operation `skip(n)` in einem Stream überspringt die ersten `n` Elemente. Die
 weiteren Operationen arbeiten dann nur auf den verbleibenden Elementen (bzw. werden
-nicht ausgeführt, falls der Stream wird durch `skip()` leer geworden ist).
+nicht ausgeführt, falls der Stream durch `skip()` leer geworden ist).
 
 Die Operation `limit(n)` betrachtet umgekehrt nur die ersten `n` Elemente im Stream.
 
