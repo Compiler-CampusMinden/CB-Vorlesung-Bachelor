@@ -745,11 +745,9 @@ TODO anpassen
     Schleifenzähler)
 
 ::: readings
-TODO anpassen
-
-In [@Nystrom2021] kann man in Kapitel 9 "Control Flow" nachlesen. Auch die
-Darstellungen in [@Siek2023python] in Kapitel 5 "Booleans and Conditionals" und
-Kapitel 6 "Loops and Dataflow Analysis" sind sehr hilfreich.
+In [@Nystrom2021] kann man in Kapitel 10 "Functions" nachlesen. Auch die
+Darstellungen in [@Siek2023python] in Kapitel 8 "Functions" und Kapitel 9 "Lexically
+Scoped Functions" sind sehr hilfreich.
 :::
 
 ::: outcomes
