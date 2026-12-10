@@ -4,38 +4,31 @@ title: "L-Fun: Benutzerdefinierte Funktionen"
 ---
 
 ::: tldr
-TODO anpassen
+Mit L-Fun erhalten Funktionen im AST eine Deklaration, Parameter und einen
+Funktionskörper; Aufrufe enthalten einen Callee-Ausdruck und eine Liste von
+Argumentausdrücken.
 
-Der Typechecker ist ein zentraler Bestandteil der semantischen Analyse und prüft die
-Typkorrektheit eines Programms **vor der Ausführung**. Während die Syntaxanalyse
-(Lexer/Parser) sicherstellt, dass ein Programm syntaktisch korrekt ist, überprüft
-der Typechecker, ob es auch semantisch sinnvoll ist - etwa ob Variablen vor ihrer
-Nutzung deklariert sind, ob Operationen auf den richtigen Typen angewendet werden
-oder ob Bedingungen gültige Typen haben.
+Der Interpreter repräsentiert benutzerdefinierte Funktionen als `FunVal` mit
+Parametern, Körper und einer Referenz auf das Environment der Definition. Diese
+Referenz ermöglicht Closures: Eine Funktion kann später noch auf Namen aus ihrem
+Definitionskontext zugreifen.
 
-Dazu nutzt der Typechecker **Symboltabellen**, die vom Nameresolver vorbereitet
-wurden, um Bezeichner an ihre Deklarationen zu binden. Diese Tabellen sind
-hierarchisch organisiert, um verschachtelte Scopes (z.B. Blöcke oder Funktionen)
-abzubilden. Der Typechecker traversiert den AST und prüft jeden Ausdruck und jedes
-Statement auf Typkonsistenz, indem er Regeln wie "Addition erwartet zwei Integer"
-oder "Vergleiche erwarten Integer" anwendet.
+Beim Aufruf werden Callee und Argumente im aufrufenden Kontext ausgewertet. Für
+jeden Aufruf entsteht ein neues Parameter-Environment als Kind des eingefangenen
+Environments; der Funktionskörper erhält anschließend einen eigenen Kind-Scope.
+Übergebene Argumente und gegebenenfalls Defaultwerte werden den Parametern
+zugeordnet. Ein `return` beendet die Ausführung des Körpers durch ein internes
+`ReturnSignal`, dessen Wert zum Ergebnis des Aufrufs wird.
 
-Ein zentrales Konzept ist die algorithmische Umsetzung von Typurteilen (z.B.
-$\Gamma \vdash e : \tau$), die der Typechecker in Java als Funktion `check(Expr)`
-implementiert. Dabei wird für jeden Ausdruck der Typ berechnet und im Sidetable
-(`sema.types`) gespeichert, um ihn später im Interpreter zu nutzen. Besonders
-wichtig ist die Entscheidung für "Truthiness" bei Bedingungen: Statt strikt `bool`
-zu verlangen, akzeptiert der Typechecker jeden Typ und überlässt die Interpretation
-dem Interpreter - ähnlich wie in C, wo `0` als `false` und alle anderen Werte als
-`true` gelten.
+Der Nameresolver muss die beiden zusätzlichen Scopes spiegeln, damit seine
+berechneten Namenstiefen zur Environment-Kette passen. Er stellt außerdem sicher,
+dass `return` nur innerhalb einer Funktion vorkommt. Durch Hoisting werden
+Funktionsnamen bereits beim Betreten eines Scopes gebunden, sodass auch Aufrufe vor
+der textuellen Deklaration und gegenseitige Rekursion möglich sind.
 
-Der Typechecker arbeitet als zusätzlicher AST-Pass zwischen Nameresolver und
-Interpreter und stellt sicher, dass nur typkorrekte Programme weiterverarbeitet
-werden. Er prüft nicht nur Ausdrücke (z.B. Literale, Variablen, arithmetische
-Operationen), sondern auch Statements wie `if` oder `VarDecl`. Für letztere wird
-etwa geprüft, ob der Initialisierungsausdruck zum deklarierten Typ passt. Fehler
-werden sofort gemeldet, sodass der Interpreter keine Laufzeitfehler mehr verarbeiten
-muss.
+Der Typechecker prüft Funktionstyp, Argumentzahl, Argumenttypen und Rückgabewert.
+Ausgelassene Argumente sind in dieser Modellierung nur bei einem direkt erkennbaren
+Aufruf einer `FunDecl` zulässig.
 :::
 
 # Funktionen: Von der Eingabe zum AST
@@ -644,90 +637,71 @@ prüfen (deshalb das `limit()` auf die Anzahl der Argumente).
 
 # Wrap-Up
 
-TODO anpassen
-
--   **Semantische Analyse**: Prüft **Typkonsistenz**, Scopes und Namensauflösung vor
-    der Ausführung
-    -   Typechecker als AST-Pass zwischen Nameresolver und Interpreter
-
-\smallskip
-
--   **Typurteile** $\Gamma \vdash e : \tau$: [Algorithmisch umgesetzt in]{.notes}
-    `check(Expr)` [- berechnet Typ oder wirft Fehler]{.notes}
--   **Truthiness**: Bedingungen müssen nicht `bool` sein; Interpretation zur
-    Laufzeit
+-   Interpretation von Funktionen:
+    -   `FunVal`: Wert für Funktionen (Parameter, Körper, Definitions-Environment)
+    -   Jeder Aufruf erzeugt eigene Scopes: Closure-Environment -\> Parameter -\>
+        Body
+    -   `return`: Ergebniswert per `ReturnSignal` (Exception) [(und über `finally`
+        wird das aufrufende Environment wieder hergestellt)]{.notes}
 
 \smallskip
 
--   **Typregeln** für L-If:
-    -   Arithmetik: Nur `int` erlaubt, Ergebnis `int`
-    -   Vergleiche: Operanden `int`, Ergebnis `bool`
-    -   Gleichheit: Operanden müssen gleichen Typ haben, Ergebnis `bool`
-    -   `if`: Bedingung typisierbar (Truthiness), Zweige werden geprüft
+-   Resolver-Scopes müssen die Environment-Kette des Interpreters spiegeln
+-   Hoisting bindet Funktionsnamen vor Verarbeitung der Statements eines Scopes
+-   Typechecker prüft Aufrufe und Rückgaben; Defaults nur bei direkt bekannter
+    `FunDecl`
 
 ::: readings
-TODO anpassen
-
-Zum Thema Typechecking in L-If kann man in [@Siek2023python] in Kapitel 5.2 "Type
-Checking L-If Programs" nachlesen. Dabei behandelt @Siek2023python die Verbindung
-zwischen Nameresolver und Typechecker technisch anders als wir, aber das
-Grundprinzip der statischen Typprüfung ist ähnlich wie hier gezeigt.
-
-Zur Vertiefung sei [@Parr2010] Kapitel 8 "Enforcing Static Typing Rules" empfohlen.
-Hier wird gezeigt, wie man die Regeln für die Typprüfungen in Tabellen ablegt und
-auch Coercion mit berücksichtigt.
-
-Zum Thema Typen kann [@Pierce2002] empfohlen werden.
+In [@Nystrom2021] kann man in Kapitel 10 "Functions" nachlesen. Auch die
+Darstellungen in [@Siek2023python] in Kapitel 8 "Functions" und Kapitel 9 "Lexically
+Scoped Functions" sind sehr hilfreich.
 :::
 
 ::: outcomes
-TODO anpassen
-
--   k2: Ich kann den Unterschied zwischen **Syntaxanalyse** und **semantischer
-    Analyse** erklären und typische Aufgaben der semantischen Analyse (z.B.
-    Typprüfung, Namensauflösung) benennen.
--   k2: Ich kann Typurteile ($\Gamma \vdash e : \tau$) erklären und in eigene Worte
-    fassen, was sie über ein Programm aussagen.
--   k3: Ich kann für einen gegebenen Ausdruck in L-If den **erwarteten Typ**
-    ableiten und prüfen, ob der Ausdruck typkorrekt ist (z.B. `(+ true 1)` als
-    Fehler identifizieren).
--   k3: Ich kann einen einfachen **Typechecker für Ausdrücke** in Java
-    implementieren, der Typregeln anwendet (z.B. `check(AddExpr)` prüft, ob beide
-    Operanden `int` sind).
--   k3: Ich kann erklären, was **Truthiness** bedeutet, und an Beispielen
-    demonstrieren, wie Bedingungen in L-If interpretiert werden (z.B. `(if 0 ...)`).
--   k4: Ich kann für ein gegebenes L-If-Programm `Fehler in der Typprüfung` finden
-    (z.B. falsche Typen in Vergleichen oder arithmetischen Operationen) und
-    korrigieren.
+-   k2: Ich kann erklären, warum eine Closure das Environment ihrer Definition und
+    nicht das Environment ihres Aufrufs verwendet.
+-   k2: Ich kann erläutern, weshalb Parameter und Funktionskörper in diesem Entwurf
+    zwei aufeinanderfolgende Scopes bilden.
+-   k3: Ich kann für einen gegebenen Funktionsaufruf die entstehenden Environments
+    und die Bindungen der Parameter skizzieren.
+-   k3: Ich kann für einen direkten Funktionsaufruf prüfen, ob Argumentzahl,
+    Argumenttypen und fehlende Defaultwerte zulässig sind.
+-   k3: Ich kann den Resolver für `FunDecl` und `ReturnStmt` so ergänzen, dass
+    Namenstiefen und die Gültigkeit von `return` korrekt bestimmt werden.
+-   k4: Ich kann bei einem fehlerhaften Aufruf mit Closure oder Rekursion
+    feststellen, ob die Ursache im Hoisting, in der Scope-Tiefe oder in der
+    Wiederverwendung eines Aufruf-Environments liegt.
 :::
 
 ::: challenges
 TODO anpassen
 
-**Typprüfung für fehlende Expressions und Statements**
+**Welche Bindung sieht die Closure?**
 
-Wir haben im Skript die Typprüfung nur für ausgewählte Expressions und Statements
-gesehen.
+Geben Sie ein kleines Lispy-Programm vor, in dem eine Funktion innerhalb eines
+Blocks definiert wird, einen Namen aus diesem Block liest und erst außerhalb des
+Blocks über eine Variable aufgerufen wird. Die Gruppen zeichnen Definitions-,
+Parameter- und Body-Environment und sagen voraus, welchen Wert der Aufruf liefert.
+Leitfrage für die Besprechung: Was ginge schief, wenn das Parameter-Environment
+stattdessen vom Environment der Aufrufstelle abstammte?
 
-Skizzieren Sie die fehlenden Prüfungen für `SubExpr`, `MulExpr`, `DivExpr`,
-`BoolLiteral`, `LessThanExpr`, `GreaterThanExpr`, `EqualsExpr`, `NotEqualsExpr`
-(alles `Expr`) sowie `VarDecl`, `AssignStmt` (nur Mini-C++), `TimesStmt`,
-`WhileStmt` (nur Mini-C++) (alles `Stmt`).
+**Defaults Schritt für Schritt binden**
 
-**Truthiness in Bedingungen**
+Geben Sie eine Funktion mit zwei Parametern vor, bei der der zweite Defaultausdruck
+den ersten Parameter verwendet, und lassen Sie die Funktion einmal mit einem und
+einmal mit zwei Argumenten aufrufen. Die Gruppen verfolgen den gezeigten
+`apply()`-Code und markieren die Stelle, an der der Aufruf mit nur einem Argument
+scheitert. Anschließend formulieren sie die nötige Reihenfolge als Pseudocode. So
+vertiefen sie unmittelbar den präsentierten Code, ohne neue Sprachfeatures
+einzuführen.
 
-Diskutieren Sie in Kleingruppen, wie Bedingungen in L-If interpretiert werden
-sollen. Soll der Typechecker strikt `bool` verlangen oder "Truthiness" wie in C
-zulassen?
+**Hoisting und Rückgabe prüfen**
 
-Fragen zur Diskussion:
-
--   Welche Vor- und Nachteile hat die strikt boolesche Bedingung?
--   Wie würde sich die Implementierung des Interpreters ändern, wenn der Typechecker
-    nur `bool` zulassen würde?
--   Geben Sie Beispiele für Sprachen, die Truthiness nutzen (z.B. Python,
-    JavaScript) und solche, die strikt boolesche Bedingungen verlangen (z.B. Java).
-
-Ziel: Reflexion über Sprachdesign-Entscheidungen und deren Auswirkungen auf
-Implementierung und User.
+Geben Sie einen Block mit zwei gegenseitig rekursiven Funktionen vor, von denen eine
+die andere vor deren textueller Deklaration erwähnt; ergänzen Sie ein `return`
+innerhalb einer Funktion und eines außerhalb. Die Gruppen markieren, wann
+Funktionsnamen gebunden werden, welche `return`-Anweisung zulässig ist und an
+welcher Stelle der Resolver die zweite Funktionsdeklaration nicht erneut binden
+darf. Für die Diskussion genügt eine Scope-Skizze; es ist keine vollständige
+Implementierung nötig.
 :::
