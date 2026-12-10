@@ -178,7 +178,7 @@ Variablen verdecken.
 Zwischen dem umgebenden Scope und dem Scope für den Funktionskörper verbirgt sich in
 Lispy noch ein weiterer lokaler Scope, in dem die Parameter einer Funktion gebunden
 werden. Wir haben also bei der Ausführung
-`parent scope <- parameter scope <- function body scope`.
+`definition scope <- parameter scope <- function body scope`.
 
 Im Fall von `wuppie()` haben wir dreimal `x` definiert: einmal im globalen Scope,
 einmal als Funktionsparameter, und ein drittes Mal als lokale Variable im
