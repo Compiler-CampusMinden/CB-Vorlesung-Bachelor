@@ -752,8 +752,8 @@ Typechecker.
 ::: tip
 **Anmerkung**: Ein `return` braucht in unserer konkreten Syntax immer einen
 Ausdruck. Damit kann man in einer `void`-Funktion nicht vorzeitig mit `(return)`
-abbrechen. Das muss der Typechecker ebenfalls prüfen. `void`-Funktion enden regulär
-ohne Rückgabewert am Ende des Funktionskörpers.
+(also ohne Ausdruck hinter dem `return`) abbrechen. `void`-Funktion enden deshalb
+üblicherweise ohne Rückgabewert am Ende des Funktionskörpers.
 :::
 
 Die Funktionsdefinition ist ein Statement, die Ausführung der Definition ändert den
