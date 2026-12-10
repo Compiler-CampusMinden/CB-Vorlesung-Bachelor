@@ -489,8 +489,7 @@ auch keinen Defaultwert deklariert hat, kann `y` nicht gebunden werden - Fehler.
 Die Ausdrücke für die Defaultwerte werden (falls nötig) im Parameter-Scope des
 Aufrufs und von links nach rechts in der Parameterliste ausgewertet. Der
 Parameter-Scope ist ein Kind des Definitions-Environments der Funktion. Entsprechend
-könnten Ausdrücke auf Namen im Definitions-Scope verweisen oder auf weiter links
-stehende Parameter referenzieren, da diese vorher gebunden werden.
+könnten Ausdrücke auf Namen im Definitions-Scope verweisen.
 
 ::: important
 **Wichtig**: Während der Ausdruck für die **Funktion** (oft einfach die `VarExpr`
