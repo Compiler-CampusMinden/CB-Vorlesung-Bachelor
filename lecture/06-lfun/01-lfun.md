@@ -775,7 +775,7 @@ modellieren. Deshalb formulieren wir einen Funktionsaufruf als
 erste `eform` ist.
 
 ::: tip
-## Designentscheidung Aufruf von Funktionen vs. Operatoren
+## Designentscheidung: Aufruf von Funktionen vs. Operatoren
 
 Mit der Form `'(' eform eform* ')'` hat der Funktionsaufruf dieselbe Form wie
 beispielsweise eine Addition `(+ 1 2)` - der Parser beziehungsweise AST-Builder muss
