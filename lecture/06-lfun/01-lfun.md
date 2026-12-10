@@ -173,7 +173,10 @@ Wie bereits in L-Var beim `let`-Statement kann man Funktionen als lokalen Scope
 betrachten: Der Funktionskörper bildet einen neuen lokalen Scope, in dem die
 Anweisungen der Funktion ausgeführt werden. Wir können also aus dem Funktionskörper
 heraus die Variablen im umgebenden Scope "sehen" und auch mit neuen lokalen
-Variablen verdecken.
+Variablen verdecken. Der Eltern-Scope bei der Ausführung einer Funktion ist aber
+nicht der aktuelle Scope, sondern der Scope, in dem die Funktion definiert wurde
+("Definitions-Scope"). Diesen muss man entsprechend bei der Definition einer
+Funktion speichern.
 
 Zwischen dem umgebenden Scope und dem Scope für den Funktionskörper verbirgt sich in
 Lispy noch ein weiterer lokaler Scope, in dem die Parameter einer Funktion gebunden
