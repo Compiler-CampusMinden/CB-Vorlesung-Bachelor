@@ -34,9 +34,11 @@ Typen besitzen.
 # L-Fun: Funktionsdefinition, Rückgabe und Aufruf
 
 ::: notes
-Mit L-Fun erweitern wir unser Lispy um Funktionen. Diese können **userdefined** oder **builtin** sein:
-Benutzerdefinierte Funktionen werden in Lispy formuliert und müssen entsprechend in unserer Interpreter-Pipeline verarbeitet werden (Parsen, Prüfen, Interpretieren). Die
-eingebauten Funktionen (auch manchmal "*native*" Funktionen genannt) werden dagegen in der Hostsprache des Interpreters (bei uns ist das Java)
+Mit L-Fun erweitern wir unser Lispy um Funktionen.
+
+Wir unterscheiden zwei Arten von Funktionen:
+**Benutzerdefinierte Funktionen** werden in Lispy formuliert und müssen entsprechend in unserer Interpreter-Pipeline verarbeitet werden (Parsen, Prüfen, Interpretieren). Die
+**eingebauten Funktionen** (auch manchmal "*native*" oder "*builtin*" Funktionen genannt) werden dagegen in der Hostsprache des Interpreters (bei uns ist das Java)
 implementiert und stehen den Usern von Lispy zur Verfügung und können dort wie benutzerdefinierte Funktionen aufgerufen werden.
 
 Mit dem Keyword `defn` können wir Funktionen definieren.
@@ -54,7 +56,8 @@ Mit dem Keyword `defn` können wir Funktionen definieren.
 
 ::: notes
 Über die Form `defn` definieren wir Funktionen. Diese haben eine Liste mit Parametern (ggf. leer) und einen Rückgabetyp, gefolgt von einer (nichtleeren) Menge von Statements.
-Mit der `return`-Form können wir ein Ergebnis zurückliefern. Dabei muss der Typ des Ausdrucks zum Rückgabetyp der Funktion passen.
+Mit der `return`-Form können wir ein Ergebnis zurückliefern. Dabei muss der Typ des Return-Ausdrucks zum Rückgabetyp der Funktion passen. Ein `return` darf nur innerhalb
+einer Funktion vorkommen.
 
 Für den Aufruf verwenden wir die in Lisp übliche Semantik: Das erste Symbol in einer Liste wird als Funktion (oder Operator) interpretiert. D.h. `(foo 1)` ruft die Funktion
 `foo` mit dem Argument `1` auf.
@@ -62,11 +65,8 @@ Für den Aufruf verwenden wir die in Lisp übliche Semantik: Das erste Symbol in
 Funktionen können auch gar keine oder mehrere Parameter haben:
 
 ``` clojure
-(def a : int 10)
-
 (defn bar () : int
-    (+ x x)
-    (return (+ x a)))
+    (return 42))
 
 (defn foo ((x:int) (y:int)) : int
     (return (+ x y)))
@@ -75,12 +75,32 @@ Funktionen können auch gar keine oder mehrere Parameter haben:
 (foo 1 2)
 ```
 
+Funktionen müssen auch nichts zurückliefern:
+
+``` clojure
+(defn wuppie ((x:int)) : void
+    42)
+
+(wuppie 1)
+```
+
+::: tip
+## Parameter vs. Argumente
+
+Die Begriffe "Parameter" und "Argument" werden häufig synonym verwendet.
+
+Streng genommen bezeichnet ein Parameter eine lokale Variable im Kopf einer Funktion: in `(defn foo ((x:int)) : int ...)`
+ist `x` ein **Parameter**.  Beim Aufruf werden dagegen Argumente übergeben: In `(foo 1)` ist der Ausdruck `1` ein **Argument**.
+
+(Wir werden noch sehen, dass beim Aufruf die Argumente ausgewertet und an die Parameter gebunden werden.)
+:::
 :::
 
 # L-Fun: Eingebaute (native) Funktionen
 
 ::: notes
-Wir können den Usern im Interpreter Funktionen bereitstellen:
+Wir können unseren Usern im Interpreter vordefinierte Funktionen bereitstellen. In Lispy gibt es beispielsweise
+die Möglichkeit, einen Integer über `print()` auf der Konsole auszugeben:
 :::
 
 ``` clojure
@@ -90,8 +110,6 @@ Wir können den Usern im Interpreter Funktionen bereitstellen:
 :::: notes
 Die Funktion `print : int -> void` ist eine im Interpreter eingebaute Funktion. User können diese in Lispy direkt nutzen.
 ::::
-
-
 
 
 # L-Fun: Funktionen und Scopes
@@ -110,24 +128,49 @@ Funktionskörper bilden einen eigenen lokalen Scope:
 
 (defn bar () : int
     (def x : int 100)
-    (return (+ x 1)))           ;; local x
+    (return (+ x 1)))           ;; local x (shadowing global x)
 
 (bar)
 
 
-(defn wuppie (x:int) : int      ;; parameter x
+(defn wuppie (x:int) : int      ;; parameter x (shadowing global x)
     (def x : int 100)
-    (return (+ x 1)))           ;; local x
+    (return (+ x 1)))           ;; local x (shadowing local x)
 
 (wuppie 3)
 ```
 
 :::: notes
-Wie bereits in L-Var beim `let`-Statement kann man Funktionen als lokalen Scope betrachten. Wir können also aus dem Funktionskörper
+Wie bereits in L-Var beim `let`-Statement kann man Funktionen als lokalen Scope betrachten: Der Funktionskörper bildet einen
+neuen lokalen Scope, in dem die Anweisungen der Funktion ausgeführt werden. Wir können also aus dem Funktionskörper
 heraus die Variablen im umgebenden Scope "sehen" und auch mit neuen lokalen Variablen verdecken.
 
-Zwischen dem umgebenden Scope und dem Scope für den Funktionskörper verbirgt sich noch ein weiterer lokaler Scope, in
-dem die Parameter einer Funktion gebunden werden.
+Zwischen dem umgebenden Scope und dem Scope für den Funktionskörper verbirgt sich in Lispy noch ein weiterer lokaler Scope, in
+dem die Parameter einer Funktion gebunden werden. Wir haben also bei der Ausführung `parent scope <- parameter scope <- function body scope`.
+
+::: tip
+## Scope vs. Environment (vs. Symboltabelle)
+
+Ein *Scope* bezeichnet in Programmiersprachen  einen **Sichtbarkeitsbereich**.
+
+Wir unterscheiden zwischen der **statischen Analyse** (in der semantischen Analyse: Nameresolver, Typechecker) und
+der **dynamischen Analyse** (in der Runtime: Interpreter).
+
+In der semantischen Analyse wollen wir Namen auflösen und Typen prüfen,
+und wir laufen nur einmal über den Programmtext und interessieren uns nicht für Werte oder Verzweigungen. Wir haben die Beziehung zwischen Namen und
+ihrer Definition und den Sichtbarkeitsbereichen mit verschachtelten **Symboltabellen** modelliert und dazu die Klasse `Scope` benutzt.
+
+Im Interpreter gehen wir unter Umständen immer wieder über verschiedene Stellen im Programmtext (etwa bei Schleifen), und wir
+führen bei einem `if`/`else` nur noch die Zweige aus, die durch den Wert der Bedingung bezeichnet werden. Wir haben immer noch
+das Konzept der Sichtbarkeitsbereiche (Scopes), aber wir interessieren uns hier für die Werte, die einem Namen zugeordnet sind. Hierzu
+haben wir die verschachtelten Scopes als **Environment** mit der Klasse `Env` modelliert.
+
+Beide Strukturen werden streng synchron auf- und abgebaut. Allerdings legen wir in der semantischen Analyse beispielsweise die Scopes
+für Parameter und Funktionskörper nur einmal an pro Funktion, während das im Interpreter für jeden Aufruf neu passiert.
+
+Wir werden dem allgemeinen Sprachgebrauch folgen und hier die Begriffe "Scope" und "Environment" synonym verwenden, so lange eindeutig ist, was gemeint ist (vgl. die Diskussion in
+[L-Var: Environments](../04-lvar/03-environments.md)).
+:::
 :::
 
 
@@ -143,22 +186,72 @@ Funktionen können sich rekursiv aufrufen:
         (return 1)
         (else (return (* n (fact (- n 1)))))))
 
-(fact 5)
+(fact 3)
 ```
 
 ::: notes
-Für jeden Aufruf muss der lokale Scope für den Funktionskörper neu angelegt werden. Erst bei Abschluss der Rekursion
-bauen sich diese Scopes wieder ab - entsprechend muss man hier auf eine funktionierende Abbruchbedingung achten.
+Für jeden Aufruf werden die lokalen Scopes (Environments) für die Parameter und den Funktionskörper neu angelegt, sie werden Kind-Scopes
+des jeweils aktuell gültigen (Funktions-) Scopes. Erst bei Abschluss der Rekursion
+bauen sich diese Environments wieder ab - entsprechend muss man hier auf eine wirksame Abbruchbedingung achten.
+
+Für den Aufruf `(fact 3)` sieht die verschachtelte Kette der Aufrufkontexte am Ende so aus:
+
+```
+Global Environment: fac -> Function Definition
+    |
+    +-- call fac(3)
+          |
+          +-- Parameter Scope: n = 3
+                |
+                +-- Function Body Scope
+                      |
+                      +-- call fac(2)
+                            |
+                            +-- Parameter Scope: n = 2
+                                  |
+                                  +-- Function Body Scope
+                                        |
+                                        +-- call fac(1)
+                                              |
+                                              +-- Parameter Scope: n = 1
+                                                    |
+                                                    +-- Function Body Scope
+                                                          |
+                                                          +-- call fac(0)
+                                                                |
+                                                                +-- Parameter Scope: n = 0
+                                                                      |
+                                                                      +-- Function Body Scope
+```
+
+Dabei "sieht" jedes Environment nur das jeweilige Eltern-Environment, d.h. die Verzeigerung der Kette geht nach oben.
+
+Nach jedem Aufruf wird sein Funktionskörper-Scope und anschließend sein Parameter-Scope abgebaut und der Kontrollfluss kehrt zum Aufrufer zurück:
+
+```
+fac(0)  ->  1
+   |
+   v
+fac(1)  ->  1 * 1
+   |
+   v
+fac(2)  ->  2 * 1
+   |
+   v
+fac(3)  ->  3 * 2 = 6
+```
+
 
 ::: tip
-## Exkurs Tail Recursion
+## Exkurs: Tail Recursion
 
-In funktionalen Sprachen wird der rekursive Aufruf, der ganz am Ende steht, oft besonders behandelt: Hier muss in
+In funktionalen Sprachen wird der rekursive Aufruf, der ganz am Ende steht, intern im Compiler/Interpreter oft besonders behandelt: Hier muss in
 der Funktion nach der Rückkehr aus der Rekursion ja nichts mehr gemacht werden. Damit kann man den Scope (präziser: das
 Environment) direkt beim rekursiven Aufruf freigeben und nicht erst bei der Rückkehr aus der Rekursion und bei Beendigung
-des aktuellen Aufrufs. Dies nennt man auch *Tail Recursion* - der rekursive Aufruf ist das letzte Statement in der Funktion.
+des aktuellen Aufrufs. Außerdem kann man sich die Rückkehr zum aktuellen Aufruf sparen und "eine Stufe höher" in der Aufrufkette zurückkehren.
+Dies nennt man auch **Tail Recursion** - der rekursive Aufruf ist das letzte Statement in der Funktion.
 
-Da bei uns Java als Hostsprache und die JVM als Laufzeitumgebung dient, wird dieses Konzept nicht unterstützt. Wir könnten
+Wir nutzen Java als Hostsprache, und die JVM als Laufzeitumgebung unterstützt dieses Konzept nicht. Wir könnten
 es über passende Konstrukte in unserem Interpreter modellieren, aber das würde den Rahmen für dieses Semester etwas sprengen.
 :::
 :::
@@ -167,10 +260,11 @@ es über passende Konstrukte in unserem Interpreter modellieren, aber das würde
 
 ::: notes
 Wir haben in Lispy keine Zuweisung. Entsprechend hatten wir auch keine klassischen Schleifen modelliert, da diese eine
-modifizierbare Bedingung (Variable) brauchen, und wir hatten uns mit dem `times`-Konzept beholfen. Dort hat der Interpreter
-einen angegebenen Namen pro Durchlauf an den vom Interpreter verwalteten Zähler gebunden.
+modifizierbare Bedingung (beispielsweise eine schreibbare Variable oder Nebeneffekte) brauchen, und wir hatten uns mit
+dem `times`-Konzept beholfen. Dort hat der Interpreter einen angegebenen Namen pro Durchlauf an den vom Interpreter
+verwalteten Zähler gebunden.
 
-Mit rekursiven Funktionen können wir aber die Funktion einer `while`-Schleife modellieren:
+Mit rekursiven Funktionen können wir nun die Funktionalität einer `while`-Schleife modellieren:
 :::
 
 ``` clojure
@@ -194,7 +288,40 @@ Mit rekursiven Funktionen können wir aber die Funktion einer `while`-Schleife m
 ```
 
 ::: notes
+## Einfacher rekursiver Aufruf
 
+In `countdown()` rufen wir uns mit dem dekrementierten Argument neu auf, bis das Argument den Wert 0 erreicht. Bei einem
+Aufruf mit dem Wert 5 entspricht das ungefähr der folgenden `while`-Schleife in C++:
+
+```c++
+int i = 5;
+while (i > 0) {
+    print(i);
+    i = i - 1;
+}
+print(42);
+```
+
+Die direkte `while`-Schleife sieht einfacher aus - die Funktion kann dagegen immer wieder verwendet werden. Welche der beiden Versionen
+ist effizienter zur Laufzeit gegeben unsere Modellierung des Interpreters? (vgl. Challenges)
+
+
+## Aufruf mit Akkumulator
+
+
+Das Ergebnis von `countdown()` wird über den Rückgabewert der Funktion berechnet. Wir nutzen das im obigen Beispiel nicht - aber wenn
+man mit dem Rückgabewert tatsächlich noch etwas berechnen müsste, dann würde das **nach** dem rekursiven Aufruf passieren. In Sprachen,
+die Tail Recursion unterstützen, wäre das schlecht: Durch die Berechnung nach dem rekursiven Aufruf hätten wir eben keine Tail Recursion
+mehr und müssten auf die Vorteile verzichten.
+
+Man kann sich hier mit einem "Akkumulator" behelfen: Das Ergebnis der Berechnung auf einer Rekursionsstufe wird als Argument in den
+rekursiven Aufruf mit übergeben. Dieser Parameter wird oft als "Akkumulator" bezeichnet, weil hier das Ergebnis akkumuliert wird. Dadurch
+ist der rekursive Aufruf wieder in einer *tail position* - nach dem letzten Aufruf steht das Ergebnis fest und es ist nichts mehr zu berechnen: `(return acc)`.
+
+Dies wird in `sumto()` demonstriert. Das Ergebnis wird im zweiten Parameter mitgeführt (`acc`) und initial mit 0 gestartet. In jedem Schritt der
+Rekursion wird eine Berechnung durchgeführt und das Teilergebnis dem nächsten rekursiven Aufruf übergeben (`(+ acc n)`). Im letzten Aufruf können wir
+deshalb das Gesamtergebnis direkt zurückgeben mit `(return acc)`. Wenn wir Tail Recursion unterstützen würden, könnten wir an der Stelle auf das Aufrollen
+der Rekursion und das schrittweise Abbauen der Environments verzichten und direkt zum Aufrufer zurück springen.
 :::
 
 # L-Fun: Defaultparameter
@@ -206,11 +333,12 @@ in der Parameterliste keine Rolle:
 
 ``` clojure
 (def x : int 1)
-(defn f ((x:int) (y:int 42)) : int (return (+ y x)))
+(defn f ((x:int) (y:int 42)) : int
+    (return (+ y x)))
 
-(f 2 3)
-(f 2)
-(f)
+(f 2 3)         ;; 2 + 3
+(f 2)           ;; 2 + 42
+(f)             ;; error
 ```
 
 ::: notes
@@ -220,11 +348,13 @@ keinen Default hat, ist dies ein Fehler und muss vom Typechecker zurückgewiesen
 :::
 
 
-# L-Fun: Hoisting (Pseudo Forwärtsdeklaration)
+# L-Fun: Hoisting (Pseudo Vorwärtsdeklaration)
 
 ::: notes
-Oft hat man die Situation, dass eine Funktion aufgerufen wird, bevor sie im Code definiert wird. Im folgenden
-Beispiel rufen sich `foo()` und `bar()` gegenseitig auf:
+Gelegentlich hat man die Situation, dass eine Funktion aufgerufen werden muss, bevor sie im Code definiert werden kann.
+
+Im folgenden Beispiel wird dies an `foo()` und `bar()` demonstriert. Beide Funktionen rufen sich gegenseitig auf, wodurch
+eine der beiden Funktionen erst nach dem Aufruf definiert werden kann:
 :::
 
 ``` clojure
@@ -244,18 +374,59 @@ Beispiel rufen sich `foo()` und `bar()` gegenseitig auf:
 
 ::: notes
 Da sich die Funktionen gegenseitig aufrufen, gibt es ein Problem beim Auflösen der Namen und auch beim Evaluieren der
-Aufrufe: In `foo()` ist `bar()` noch nicht bekannt!
+Aufrufe: In `foo()` ist `bar()` noch nicht bekannt! Für dieses Henne-Ei-Problem gibt es mehrere Lösungsansätze, beispielsweise
+über Vorwärtsdeklaration von Funktionen oder Hoisting.
+
+## Exkurs: Forward Declaration (Vorwärtsdeklaration)
 
 In Sprachen wie C begegnet man diesem Problem mit der **Forward Declaration**. Dabei gibt man nur die Signatur der Funktion
 an und kann sie dann benutzen (aufrufen). Irgendwann muss in dem Scope dann aber auch genau eine Definition der Funktion
 (also mit Funktionskörper) kommen ... (siehe Übungsblatt).
+
+```c++
+int bar(int);               // forward declaration
+
+int foo(int n) {
+    if (n == 0) {
+        return 0;
+    } else {
+        return bar(n-1);
+    }
+}
+
+int bar(int n) {
+    if (n == 0) {
+        return 1;
+    } else {
+        return foo(n-1);
+    }
+}
+```
+
+## Exkurs: Hoisting
+
+In Sprachen wie Javascript werden die Funktionsdefinition virtuell nach oben in ihrem jeweiligen Block/Scope gezogen.
+
+Man
+macht einen zusätzlichen Pass über den AST und baut die Scopes auf/ab und behandelt zunächst nur alle Funktionsdefinition und bindet
+ihre Namen an die Definition im aktuellen Scope. Dabei kann man bereits Fehler wie Mehrfachdefinition von Funktionen im selben Scope
+finden. Im zweiten Pass macht man dann das übliche Nameresolving und im dritten Pass
+das Typechecking - dadurch sind dann die Funktionsnamen bereits bekannt und wir können bei Funktionsaufrufen prüfen, ob
+diese sichtbar sind und korrekt verwendet werden: Anzahl und Typen der Parameter vs. übergebene Argumente, Typ des Return-Ausdrucks
+vs. Funktionsrückgabetyp, keine Zuweisung an Funktionen, ...
+
+**Wichtig**: Wenn man das macht, dann muss man das auch für den Interpreter so implementieren. Auch hier muss ja beim Aufruf
+die Definition der Funktion vorhanden sein, weil man sonst ja gar nicht weiß, was man da ausführen/evaluieren soll.
+
+In **Lispy** werden wir **Hoisting für Funktionen** (und später in L-Class für Methoden) anwenden.
 :::
 
 
 # L-Fun: Closures
 
 ::: notes
-
+In Lispy können wir Funktionen auch in lokalen Scopes und insbesondere auch innerhalb anderer Funktionen definieren.
+Wir können diese "internen" Funktionen auch zurückgeben und später aufrufen:
 :::
 
 ``` clojure
@@ -273,7 +444,33 @@ an und kann sie dann benutzen (aufrufen). Irgendwann muss in dem Scope dann aber
 ```
 
 ::: notes
+Dabei "schließen" die lokalen Funktionen wie `add()` den lokalen Kontext beim Erzeugen "in sich ein": Das `n` in `add()`
+hängt direkt vom konkreten Aufruf von `makeAdder()` ab und muss in `add()` "gefangen" werden. Das nennt man auch **Closure**.
 
+Wenn man die zurückgelieferte Funktion `add()` später aufruft, kann man immer noch auf den lokalen Kontext zum Zeitpunkt der
+Erzeugung zugreifen, auch wenn dieser Kontext eigentlich längst nicht mehr existieren sollte, da die äußere Funktion `makeAdder()` bereits beendet ist.
+
+Hier kommt uns die Modellierung unserer Environments zugute: Wir hatten auf den einfachen Stack verzichtet und die Environments
+als verschachtelte Struktur mit einem internen Verweis auf das umgebende Environment modelliert. Dadurch können wir die Environments geeignet
+speichern und später noch einmal verwenden und auch das frühere Eltern-Environment abfragen. Bei einem Stack hätten wir diese Elternbeziehung nach dem
+Entfernen vom Stack nicht mehr ...
+
+Da Lispy statisch typisiert ist, brauchen wir noch eine Möglichkeit, den Typ einer Funktion anzugeben. Beispielsweise ist
+`add()` eine Funktion `int -> int`, d.h. sie bildet einen Integer auf einen Integer ab. Die Funktion `makeAdder()` liefert
+eine solche Funktion zurück, was in ihrer Signatur als `((int) -> int)` ausgedrückt wird. Entsprechend hat auch die Variable
+`addFive` diesen Typ - wir initialisieren sie mit dem Ergebnis eines `makeAdder()`-Aufrufs ...
+
+::: tip
+## Exkurs: Closure vs. Closure
+
+Wer genau hinschaut, stellt fest, dass die Lispy-Closures recht großzügig sind. Sie schließen immer den **gesamten** lokalen
+Kontext mit ein - auch Namen, die erst später in diesem Kontext hinzugefügt werden (oder geändert würden, wenn wir eine Zuweisung hätten), würden
+mit eingeschlossen.
+
+Man kann das Konzept der Closure auch strikter fassen und nur die Elemente und deren Zustand zum Zeitpunkt der Erzeugung der Closure einschließen.
+Dies wird beispielsweise über "persistent Environments" realisiert.
+In [@Nystrom2021] (Kapitel 11 "Resolving and Binding") findet sich eine sehr anschauliche Diskussion zu diesem Thema.
+:::
 :::
 
 
@@ -298,8 +495,7 @@ ID    ::= [a-zA-Z][a-zA-Z_0-9]*
 ---
 eform ::= 'true' | 'false'
 eform ::= '(' '<' eform eform ')' | '(' '>' eform eform ')' | '(' '==' eform eform ')' | '(' '!=' eform eform ')'
-sform ::= '(' 'if' eform sform+ elseb? ')'
-        | '(' 'times' eform '(' ID ')'  sform+ ')'
+sform ::= '(' 'if' eform sform+ elseb? ')' | '(' 'times' eform '(' ID ')'  sform+ ')'
 elseb ::= '(' 'else' sform+ ')'
 type  ::= 'bool'
 ---
