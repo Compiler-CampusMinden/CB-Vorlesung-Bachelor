@@ -556,9 +556,9 @@ int bar(int n) {
 ```
 
 In `foo()` rufen wir `bar()` auf. Damit der Compiler prüfen kann, ob dieser Aufruf
-korrekt ist, braucht er in C/C++ die Signatur, die vorher über eine "Forward
-Declaration" bekannt gemacht wird. Diese Vorwärtsdeklaration kann im Gegensatz zur
-eigentlichen Definition beliebig oft wiederholt werden.
+korrekt ist, braucht er in C/C++ mindestens die Signatur, die vorher über eine
+"Forward Declaration" bekannt gemacht werden kann. Diese Vorwärtsdeklaration kann im
+Gegensatz zur eigentlichen Definition beliebig oft wiederholt werden.
 
 Für `foo()` brauchen wir im obigen Beispiel keine Vorwärtsdeklaration - diese
 Funktion wird erst in `bar()` aufgerufen und wurde vorher definiert.
