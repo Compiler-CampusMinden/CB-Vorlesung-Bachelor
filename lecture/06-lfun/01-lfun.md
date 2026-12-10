@@ -345,6 +345,8 @@ in der Parameterliste keine Rolle:
 Beim Aufruf werden die Parameter von links her an die übergebenen Werte gebunden. Wenn weniger Argumente übergeben
 werden als Parameter vorhanden sind, werden die restlichen Parameter mit ihren Defaultwerten belegt. Wenn dabei ein Parameter
 keinen Default hat, ist dies ein Fehler und muss vom Typechecker zurückgewiesen werden.
+
+Benannte Argumente kennt Lispy nicht.
 :::
 
 
@@ -534,15 +536,44 @@ lfun  ::= sform* EOF
 :::
 
 :::: notes
+## Funktionsdefinition
+
+Eine Funktion hat einen Namen, eine (ggf. leere) Parameterliste, einen Rückgabetyp und einen nichtleeren Funktionskörper (Liste von Statements).
+
+Die Parameter haben jeweils einen Namen und einen Typ und optional einen Defaultwert.
+
+Es steht ein `return` zur Verfügung, um aus einer Funktion einen Wert zurückgeben zu können. Diese `return`-Form darf nur innerhalb
+von Funktionen stehen - außerhalb von Funktionen ergibt sie keinen Sinn. Es ist mit CFG syntaktisch aber schwierig zu prüfen, ob ein `return`
+innerhalb einer Funktion auftaucht. Wir werden diese Prüfung deshalb späteren Bausteinen, konkret dem Nameresolver überlassen. Der Typ des Ausdrucks
+muss zusätzlich dem deklarierten Rückgabetyp der Funktion entsprechen. Diese Prüfung wird im Typechecker durchgeführt.
+
+Die Funktionsdefinition ist ein Statement, die Ausführung der Definition ändert den Zustand in den Interpreter-Environments und ergibt keinen Wert.
+
+## Funktionsaufrufe
+
+Ein Funktionsaufruf ist ein Ausdruck, den der Interpreter auswerten kann. Dabei wird ein Wert vom deklarierten Rückgabetyp erzeugt und zurückgegeben.
+In Lisp-Tradition wird das erste Symbol oder der erste Ausdruck in einer Liste als Funktionsaufruf betrachtet. Oft nutzen wir dabei direkt den Funktionsnamen,
+etwa in `(foo 1 2 3)`. Das wäre dann eine `ID` in der konkreten Syntax bzw. eine `VarExpr` in der abstrakten Syntax. Für den Aufruf von Closures
+kann an der ersten Position aber auch ein allgemeiner Ausdruck stehen, der sich nur zu einer Funktion evaluieren lassen muss: `((makeAdder 5) 3)` -
+hier ist `(makeAdder 5)` ein Ausdruck, der zu einer Funktion evaluiert. In L-Class werden wir analog den Zugriff auf Member einer Klasse modellieren. Deshalb
+formulieren wir einen Funktionsaufruf als `'(' eform eform* ')'` und prüfen im Nameresolver und Typechecker, was genau diese erste `eform` ist.
+
+
+## Funktionstyp
+
+Funktionen müssen nichts zurückgeben. Das wird über den neuen eingebauten Typ `void` ausgedrückt.
+
+Damit wir Funktionen zurückgeben können und an Variablen binden können, müssen wir die Signatur der Funktion als Typ formulieren können.
+Dies wird über die syntaktische Struktur `'(' '(' type* ')' '->' type ')'` gemacht, die gut lesbar ist. In Klammern werden die Typen der
+Funktionsparameter angegeben, ein leeres Klammerpaar repräsentiert eine Funktion ohne Parameter. Der Rückgabetyp folgt hinter dem `->`.
 
 ::::
 
 # L-Fun: Abstrakte Syntax
 
 ::: notes
-Wir hatten in der konkreten Syntax für L-If neue Expressions für Vergleiche und die
-Boolean-Literale sowie zwei neue Statements eingeführt. Diese müssen wir in der
-abstrakten Syntax berücksichtigen:
+Wir berücksichtigen die neue Expression für den Funktionsaufruf sowie die neuen Statements für die Funktionsdefinition und das `return` über zusätzliche
+neue Regeln in unserer abstrakten Syntax:
 :::
 
 ```ebnf
@@ -569,6 +600,29 @@ Lfun  = [Stmt]
 ```
 
 ::::: notes
+## Funktionsdefinition
+
+Die `FunDecl` bildet die Regel aus der konkreten Syntax ab.
+
+Die Parameter haben jeweils einen Namen und einen Typ und optional einen Defaultwert. Das erinnert von der Form her nicht zufällig
+an die Definition von Variablen in der `def`-Form bzw. an das Binden lokaler Variablen in der `let`-Form. Wir werden noch sehen, dass
+Funktionsparameter in einem neuen lokalen Scope gebunden werden. Deshalb behandeln wir die Parameter wie (lokale) Variablen und nutzen
+`VarDecl` für die Modellierung der Parameter.
+
+Der Körper der Funktion bildet einen neuen lokalen Scope, in dem die Statements der Funktion ausgeführt werden sollen.
+Damit wir das uniform behandeln und uns Sonderfälle ersparen können, nutzen wir hier das bereits
+bekannte `BlockStmt([Stmt])` mit einer Liste von Statements.
+
+## Funktionsaufrufe
+
+Die `CallExpr` entspricht direkt der Regel in der konkreten Syntax. Wir haben einen "Callee", also einen Ausdruck, der ausgewertet
+eine Funktion ergeben muss. Zusätzlich haben wir eine Liste mit Ausdrücken, deren Werte an die jeweiligen Funktionsparameter
+gebunden werden müssen. Diese Liste kann leer sein. Benannte Argumente kennt Lispy nicht.
+
+## Funktionstyp
+
+Wir ergänzen einen `VoidType`, den wir intern über die Möglichkeiten der Hostsprache (Java) realisieren. Für den Funktionstyp
+kapseln wir die Liste der Typen der Funktionsparameter (kann leer sein) und den Rückgabetyp der Funktion.
 
 :::::
 
@@ -589,193 +643,11 @@ Lfun  = [Stmt]
 
 
 ::::::::: notes
-## AST-Builder ableiten und ergänzen
+Das Aufbauen des AST-Builder ist diesmal einfach und bleibt als Fingerübung. Auf die Ergänzungen im Nameresolver, Typechecker
+und Interpreter gehen wir in der Folgelektion [L-Fun: Benutzerdefinierte Funktionen](02-functions.md) näher ein. Die für
+native Funktionen notwendigen Änderungen schauen wir uns in der Lektion [L-Fun: Eingebaute Funktionen (builtins)](03-builtins.md) genauer an.
+:::
 
-`class LispyAstBuilderLfun extends LispyAstBuilderLif`
-
-visitLfun
-visitCallExpr
-visitFunDecl
-visitReturnStmt
-
-
-Der AST-Builder für L-If wird wie gewohnt vom AST-Builder der Vorstufe (hier L-Var)
-abgeleitet. Damit erben wir alle bisherigen Fähigkeiten und brauchen nur noch die
-neuen Funktionen ergänzen. Nachfolgend ist ein Teil der `visitXYZ()`-Methoden
-exemplarisch dargestellt:
-
-``` java
-public class LispyAstBuilderLif extends LispyAstBuilderLvar {
-
-    @Override
-    public List<Stmt> visitLif(LifContext ctx) {
-        return ctx.sform().stream().map(this::visit).map(Stmt.class::cast).toList();
-    }
-
-    @Override
-    public Expr visitNotEqualsExpr(NotEqualsExprContext ctx) {
-        Expr left = asExpr(visit(ctx.eform(0)));
-        Expr right = asExpr(visit(ctx.eform(1)));
-        return new NotEqualsExpr(left, right);
-    }
-
-    @Override
-    public Stmt visitIfStmt(IfStmtContext ctx) {
-        Expr cond = asExpr(visit(ctx.eform()));
-
-        var thenStmts = ctx.thenBranch().sform().stream().map(this::visit).map(this::asStmt).toList();
-        var thenBlock = new BlockStmt(thenStmts);
-
-        var elseBlock = new BlockStmt(List.of());
-        if (ctx.elseBranch() != null) {
-            var elseStmts = ctx.elseBranch().sform().stream().map(this::visit).map(this::asStmt).toList();
-            elseBlock = new BlockStmt(elseStmts);
-        }
-
-        return new IfStmt(cond, thenBlock, elseBlock);
-    }
-
-    // ...
-}
-```
-
-Für den Vergleich auf Ungleichheit hatten wir die Regel in der konkreten Syntax:
-
-``` ebnf
-'(' '!=' eform eform ')'
-```
-
-In der `visitNotEqualsExpr()`-Methode haben wir also über das Kontextobjekt Zugriff
-auf beide `eform`-Ausdrücke, d.h. der Zugriff über `ctx.eform()` liefert uns eine
-Liste mit beiden Ausdrücken. Wir müssen jeden Ausdruck einmal besuchen, damit wir
-aus dem Parsetree hier einen AST bekommen und fügen das dann in unserer neuen
-`NotEqualsExpr` zusammen.
-
-Für das `if`-Statement hatten wir einen Ausdruck für die Bedingung und immer einen
-"then-Branch", der `else`-Zweig ist optional. Deshalb besuchen wir den Ausdruck für
-die Bedingung und ebenso die Statements im "then-Branch". Letztere fassen wir zu
-einem `BlockStmt`-Knoten im AST zusammen. Falls wir einen `else`-Zweig haben,
-wiederholen wir das Vorgehen vom "then-Branch"; anderenfalls legen wir einen
-`BlockStmt`-Knoten mit einer leeren Liste von Statements an. So ersparen wir uns in
-den nachfolgenden Bausteinen die Sonderbehandlung.
-
-## L-Fun: Nameresolver ableiten und ergänzen
-
-TODO: hier nur `class NameResolverLfun extends NameResolverLif` und ergänzen
-von
-FunDecl
-ReturnStmt
-CallExpr
-
-Details siehe 02-functions.md
-
-
-Wir leiten den Nameresolver von der vorigen Sprachstufe L-Var ab und ergänzen die
-neuen Fälle (Auswahl):
-
-``` java
-public class NameResolverLif extends NameResolverLvar {
-    @Override
-    protected void resolve(Stmt stmt) {
-        sema.symbols.put(stmt, scope);
-
-        switch (stmt) {
-            case IfStmt(var cond, var thenbranch, var elsebranch) -> {
-                resolve(cond);
-                resolve(thenbranch);
-                resolve(elsebranch);
-            }
-            // ...
-            default -> super.resolve(stmt);
-        }
-    }
-    @Override
-    protected void resolve(Expr expr) {
-        switch (expr) {
-            case BoolLiteral _ -> {} // nothing to do
-            case LessThanExpr(var l, var r) -> List.of(l, r).forEach(this::resolve);
-            // ...
-            default -> super.resolve(expr);
-        }
-    }
-}
-```
-Die neuen Statements müssen in `resolve(Stmt)` eingebaut werden, die neuen
-Expression in `resolve(Expr)`. Im Beispiel oben sind nur einige der neuen Elemente
-gezeigt.
-
-Im Nameresolver prüfen wir, ob wir Namen kennen (bzw. "sehen können") und berechnen
-die Sprungtiefe in den Scopes/Environments. Entsprechend müssen wir beispielsweise
-beim `IfStmt` die Bedingung prüfen und auch für alle Statements in den beiden
-Branches rekursiv `resolve()` aufrufen. Analog rufen wir bei `LessThanExpr` für
-beide Kindbäume einmal `resolve()` auf und lösen die gegebenenfalls vorhandenen
-Namen rekursiv auf.
-
-Für alle anderen Fälle rufen wir einfach das geerbte Verhalten der Superklasse mit
-`super.resolve()` auf.
-
-## L-Fun: Typechecker ableiten und ergänzen
-
-TODO: hier nur `class TypeCheckerLfun extends TypeCheckerLif` und ergänzen
-von
-FunDecl
-ReturnStmt
-CallExpr
-
-Details siehe 02-functions.md
-
-## L-If: Interpreter ableiten und ergänzen
-
-TODO: hier nur `class InterpreterLfun extends InterpreterLif` und ergänzen
-von
-FunDecl
-ReturnStmt
-CallExpr
-
-Details siehe 02-functions.md
-
-Wir haben einen neuen Typ für boolesche Werte eingeführt. Entsprechend muss auch der
-Interpreter zur Laufzeit ein neues `Value` kennenlernen:
-
-``` java
-record BoolVal(boolean v) implements Value {}
-```
-
-\bigskip
-
-Den Interpreter leiten wir wie gewohnt vom Baustein der Vorstufe L-Var ab und
-überschreiben die relevanten Methoden: `exec()` und `eval()`. Für den neuen
-booleschen Wert brauchen wir auch einen Defaultwert, den wir in `defaultFor()`
-definieren.
-
-Für jedes neue Statement im AST müssen wir einen weiteren Zweig in `exec()`
-einbauen, und für jede neue Expression müssen wir einen Fall in `eval()` ergänzen.
-
-``` java
-public class InterpreterLif extends InterpreterLvar {
-    @Override
-    protected void exec(Stmt stmt) {
-        switch (stmt) {
-            // ...
-            default -> super.exec(stmt);
-        }
-    }
-    @Override
-    protected Value eval(Expr expr) {
-        return switch (expr) {
-            // ...
-            default -> super.eval(expr);
-        };
-    }
-
-    @Override
-    protected Value defaultFor(Type t) {
-        if (t == BOOL) return new BoolVal(false);
-        return super.defaultFor(t);
-    }
-}
-```
-:::::::::
 
 
 # Wrap-up
