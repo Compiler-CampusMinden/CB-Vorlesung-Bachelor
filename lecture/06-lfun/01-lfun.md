@@ -23,7 +23,7 @@ Aufruf beendet ist.
 Parameter können Defaultausdrücke besitzen; fehlende Argumente werden nur für
 entsprechend belegte Parameter ersetzt. Durch Hoisting können Funktionen im
 jeweiligen Scope auch vor ihrer textuellen Definition bekannt sein, etwa bei
-wechselseitiger Rekursion. Eingebaute Funktionen wie `print` werden in Java
+wechselseitiger Rekursion. Eingebaute Funktionen wie `print()` werden in Java
 implementiert, können in Lispy aber wie andere Funktionen aufgerufen werden.
 Konkrete Syntax und AST erhalten dafür Regeln für Definition, Aufruf, Rückgabe und
 Funktionstypen.
