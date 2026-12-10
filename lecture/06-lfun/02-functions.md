@@ -38,20 +38,16 @@ werden sofort gemeldet, sodass der Interpreter keine Laufzeitfehler mehr verarbe
 muss.
 :::
 
-
 # Funktionen: Von der Eingabe zum AST
 
-TODO anpassen
-nur Erinnerung an Syntax und AST - wie passen beide zusammen?
+TODO anpassen nur Erinnerung an Syntax und AST - wie passen beide zusammen?
 
 # Interpretation einer Funktionsdeklaration
 
-TODO anpassen
-Neues Value für die Runtime: `FunVal`
-Neuer Typ für `void`, Wert für diesen Typ `UnitVal`
+TODO anpassen Neues Value für die Runtime: `FunVal` Neuer Typ für `void`, Wert für
+diesen Typ `UnitVal`
 
-
-```java
+``` java
 public interface Callable extends Value {}
 public record FunVal(List<VarDecl> params, BlockStmt body, Env closureEnv) implements Callable {}
 
@@ -60,11 +56,9 @@ public enum UnitVal implements Value { UNIT }
 
 # Interpretation eines Funktionsaufrufs
 
-TODO anpassen
-eval(), exec(), apply()
-Environments, Argumente auswerten, binden, Funktionskörper exec()'en
-Call-by-Value-Semantik
-Bei Seiteneffekten ist die Reihenfolge beobachtbar!
+TODO anpassen eval(), exec(), apply() Environments, Argumente auswerten, binden,
+Funktionskörper exec()'en Call-by-Value-Semantik Bei Seiteneffekten ist die
+Reihenfolge beobachtbar!
 
 # Umgang mit Rückgabewerten
 
@@ -72,24 +66,25 @@ TODO anpassen
 
 # Spiegeln im Nameresolver
 
-TODO anpassen
-Berechnete Tiefe für Namen muss passen! Auch wenn wir hier nur 1x drübergehen, aber der Aufbau der Environments (hier Scopes)
-muss identisch/spiegelbildlich zum Interpreter sein.
+TODO anpassen Berechnete Tiefe für Namen muss passen! Auch wenn wir hier nur 1x
+drübergehen, aber der Aufbau der Environments (hier Scopes) muss
+identisch/spiegelbildlich zum Interpreter sein.
 
 # Nameresolver: Forwärtsdeklarationen
 
-TODO: Situation in C++ (Forwärtsdeklaration); Lösung: zweiter Pass über AST; Umsetzung: anderthalb Passes (resolveLazyDecl)
+TODO: Situation in C++ (Forwärtsdeklaration); Lösung: zweiter Pass über AST;
+Umsetzung: anderthalb Passes (resolveLazyDecl)
 
 # Nameresolver: Umgang mit Return
 
-TODO: `return` darf nur innerhalb von Funktionen (und später in L-Class in Methoden) auftreten. Syntaktische Prüfung
-schwierig, deshalb hier. Stack mit Funktionen ...
+TODO: `return` darf nur innerhalb von Funktionen (und später in L-Class in Methoden)
+auftreten. Syntaktische Prüfung schwierig, deshalb hier. Stack mit Funktionen ...
 
 # Typechecker: Details zum Funktionsaufruf, Defaultparameter
 
-TODO: Funktionsname ist eine Expr, die zu einer VarExpr auflösen muss. Der im Nameresolver aufgelöste Decl-Knoten im AST
-muss ein FunDecl sein! Argumente und Parameter typechecken, Umgang mit Defaultparametern
-
+TODO: Funktionsname ist eine Expr, die zu einer VarExpr auflösen muss. Der im
+Nameresolver aufgelöste Decl-Knoten im AST muss ein FunDecl sein! Argumente und
+Parameter typechecken, Umgang mit Defaultparametern
 
 # Wrap-Up
 
@@ -115,7 +110,6 @@ TODO anpassen
     -   `if`: Bedingung typisierbar (Truthiness), Zweige werden geprüft
 
 ::: readings
-
 TODO anpassen
 
 Zum Thema Typechecking in L-If kann man in [@Siek2023python] in Kapitel 5.2 "Type
@@ -131,7 +125,6 @@ Zum Thema Typen kann [@Pierce2002] empfohlen werden.
 :::
 
 ::: outcomes
-
 TODO anpassen
 
 -   k2: Ich kann den Unterschied zwischen **Syntaxanalyse** und **semantischer
@@ -153,7 +146,6 @@ TODO anpassen
 :::
 
 ::: challenges
-
 TODO anpassen
 
 **Typprüfung für fehlende Expressions und Statements**

@@ -38,78 +38,92 @@ werden sofort gemeldet, sodass der Interpreter keine Laufzeitfehler mehr verarbe
 muss.
 :::
 
-
 # Eingebaute Funktionen
 
 TODO anpassen: Beispiel zu `print`: `(print 42)`, Signatur `print : Int -> Void`
 
-PROBLEM: Eine eingebaute Funktion steht **nicht im Quelltext** (und damit nicht im AST). Trotzdem muss sie
+PROBLEM: Eine eingebaute Funktion steht **nicht im Quelltext** (und damit nicht im
+AST). Trotzdem muss sie
 
-- bei der statischen Analyse einen Namen und eine Signatur haben und
-- zur Laufzeit eine ausführbare Implementierung besitzen.
-
-
+-   bei der statischen Analyse einen Namen und eine Signatur haben und
+-   zur Laufzeit eine ausführbare Implementierung besitzen.
 
 # Zwei Zeitpunkte, zwei Repräsentationen
 
-- Statische Analyse: künstlicher AST-Knoten `print : Int -> Void`
-- Laufzeit: ein nativer Funktionswert, der einen Integer ausgibt
+-   Statische Analyse: künstlicher AST-Knoten `print : Int -> Void`
+-   Laufzeit: ein nativer Funktionswert, der einen Integer ausgibt
 
 Die Prelude stellt beide Repräsentationen bereit.
 
+| Phase | Benötigte Information | Repräsentation |
+|------------------------------|------------------------|-------------------------------|
+| Namensauflösung und Typprüfung | Name und Signatur | Eintrag im globalen Scope |
+| Ausführung | Name und Implementierung | Eintrag im globalen Environment |
 
-| Phase                          | Benötigte Information    | Repräsentation                  |
-|--------------------------------|--------------------------|---------------------------------|
-| Namensauflösung und Typprüfung | Name und Signatur        | Eintrag im globalen Scope       |
-| Ausführung                     | Name und Implementierung | Eintrag im globalen Environment |
-
-Die Prelude wird vor der Analyse beziehungsweise vor der Ausführung in die jeweiligen Strukturen (globaler Scope, globales Environment) eingetragen. Die Einträge stammen aus derselben Definition, damit Signatur und Implementierung nicht auseinanderlaufen.
-
-
+Die Prelude wird vor der Analyse beziehungsweise vor der Ausführung in die
+jeweiligen Strukturen (globaler Scope, globales Environment) eingetragen. Die
+Einträge stammen aus derselben Definition, damit Signatur und Implementierung nicht
+auseinanderlaufen.
 
 # Einbindung in die Pipeline: Funktionsdeklaration und Funktionsaufruf
 
 Funktionsdeklaration `FunDecl` und Funktionsaufruf `CallExpr`
 
-- Vor der Namensauflösung wird die Signatur im globalen Scope eingetragen.
-- Vor der Ausführung wird der native Funktionswert im globalen Environment eingetragen.
-- Ein Aufruf wird anschließend wie ein normaler Funktionsaufruf geprüft.
-- Zur Laufzeit unterscheidet der Interpreter zwischen benutzerdefinierten
-  und nativen Funktionswerten.
-
+-   Vor der Namensauflösung wird die Signatur im globalen Scope eingetragen.
+-   Vor der Ausführung wird der native Funktionswert im globalen Environment
+    eingetragen.
+-   Ein Aufruf wird anschließend wie ein normaler Funktionsaufruf geprüft.
+-   Zur Laufzeit unterscheidet der Interpreter zwischen benutzerdefinierten und
+    nativen Funktionswerten.
 
 Semantische Analyse:
 
-- `FunDecl`: Name plus AST-Knoten wird im Scope gebunden; Namen und Typen werden geprüft: Die Signatur wird geprüft, die Parameter werden für den Funktionskörper gebunden und der Funktionskörper wird analysiert.
-- `CallExpr`: Der Resolver löst den Namen auf: `FunDecl`-AST-Knoten gefunden. Der Typechecker prüft den Typ des Aufrufausdrucks sowie Anzahl und Typen der Argumente.
+-   `FunDecl`: Name plus AST-Knoten wird im Scope gebunden; Namen und Typen werden
+    geprüft: Die Signatur wird geprüft, die Parameter werden für den Funktionskörper
+    gebunden und der Funktionskörper wird analysiert.
+-   `CallExpr`: Der Resolver löst den Namen auf: `FunDecl`-AST-Knoten gefunden. Der
+    Typechecker prüft den Typ des Aufrufausdrucks sowie Anzahl und Typen der
+    Argumente.
 
 Runtime:
 
-- `FunDecl`:  Eine Funktionsdeklaration erzeugt einen Funktionswert im Environment -> Name plus `FunVal` wird im Environment definiert
-- `CallExpr`: Ein Aufruf wertet die aufrufbare Funktion und die Argumente aus und führt die passende Implementierung aus -> Name wird im Environment gesucht, `FunVal` gefunden, Argumente werden evaluiert, Parameter werden als Namen plus Wert im Kind-Environment definiert, Statements im Funktionskörper werden ausgeführt
-
+-   `FunDecl`: Eine Funktionsdeklaration erzeugt einen Funktionswert im Environment
+    -\> Name plus `FunVal` wird im Environment definiert
+-   `CallExpr`: Ein Aufruf wertet die aufrufbare Funktion und die Argumente aus und
+    führt die passende Implementierung aus -\> Name wird im Environment gesucht,
+    `FunVal` gefunden, Argumente werden evaluiert, Parameter werden als Namen plus
+    Wert im Kind-Environment definiert, Statements im Funktionskörper werden
+    ausgeführt
 
 # Problem: Wir haben für Builtin-Funktionen keinen `FunDecl`-Knoten im AST!
 
-- Sema:
-  - Wir haben keinen `FunDecl`-Knoten im AST! => künstlichen AST-Knoten `FunDecl` erzeugen und im globalen Scope vorbelegen
-  - `CallExpr` funktioniert dann normal ohne extra Anpassungen (Nameresolver, Typechecker)
-- Runtime:
-  - Wir haben keinen `FunDecl`-Knoten im AST! Wir haben auch keine Liste mit Statements im Body und kein Closure-Environment wie in `FunVal`! => künstliches Value `NativeFunVal` mit Lambda-Ausdruck (für die eingebaute Funktion) erzeugen und im globalen Environment vorbelegen
-  - `CallExpr` funktioniert dann fast normal mit minimalen Anpassungen (Interpreter)
+-   Sema:
+    -   Wir haben keinen `FunDecl`-Knoten im AST! =\> künstlichen AST-Knoten
+        `FunDecl` erzeugen und im globalen Scope vorbelegen
+    -   `CallExpr` funktioniert dann normal ohne extra Anpassungen (Nameresolver,
+        Typechecker)
+-   Runtime:
+    -   Wir haben keinen `FunDecl`-Knoten im AST! Wir haben auch keine Liste mit
+        Statements im Body und kein Closure-Environment wie in `FunVal`! =\>
+        künstliches Value `NativeFunVal` mit Lambda-Ausdruck (für die eingebaute
+        Funktion) erzeugen und im globalen Environment vorbelegen
+    -   `CallExpr` funktioniert dann fast normal mit minimalen Anpassungen
+        (Interpreter)
 
 Lösung:
 
-- Repräsentation der relevanten Eigenschaften für Builtins über `BuiltinFunDef`
-- Die Prelude macht print für die statische Analyse bekannt (künstliches `FunDecl`)
-- Die Prelude stellt zur Laufzeit einen passenden aufrufbaren Wert bereit (`NativeFunVal`)
+-   Repräsentation der relevanten Eigenschaften für Builtins über `BuiltinFunDef`
+-   Die Prelude macht print für die statische Analyse bekannt (künstliches
+    `FunDecl`)
+-   Die Prelude stellt zur Laufzeit einen passenden aufrufbaren Wert bereit
+    (`NativeFunVal`)
 
-Die beiden Einträge sind also **Projektionen derselben eingebauten Funktionsdefinition** auf zwei Phasen.
-
+Die beiden Einträge sind also **Projektionen derselben eingebauten
+Funktionsdefinition** auf zwei Phasen.
 
 # Repräsentation im Interpreter
 
-```java
+``` java
 public interface Callable extends Value {}
 
 public record FunVal(List<VarDecl> params, BlockStmt body, Env closureEnv) implements Callable {}
@@ -121,7 +135,7 @@ public interface NativeFunVal extends Callable {
 
 # Repräsentation eingebauter Funktionen: `BuiltinFunDef`
 
-```java
+``` java
 public record BuiltinFunDef(String name, Type type, List<Type> params, NativeFunVal impl) {
 
   public FunDecl toFuncDecl() {
@@ -138,7 +152,7 @@ public record BuiltinFunDef(String name, Type type, List<Type> params, NativeFun
 
 # Vordefinieren der builtin Funktion in Scope/Environment: `Prelude`
 
-```java
+``` java
 public record Prelude(List<BuiltinFunDef> functions) {
 
   public SemaInfo bind(SemaInfo sema) {
@@ -157,7 +171,7 @@ public record Prelude(List<BuiltinFunDef> functions) {
 
 # Beispiel für `print`
 
-```java
+``` java
 public class Builtins {
 
     public static BuiltinFunDef PRINT =
@@ -178,7 +192,7 @@ SemaInfo sema = new SemaInfo().preload(prelude);
 
 # Interpreter: Unterscheiden zwischen benutzerdefiniert und builtin Funktion
 
-```java
+``` java
       case CallExpr(var callee, var args) -> {
         var fn = eval(callee);
 
@@ -196,20 +210,23 @@ SemaInfo sema = new SemaInfo().preload(prelude);
 ::: tip
 ## Designentscheidung
 
-TODO: Hinweis: Im [@Nystrom2021] wird das leicht anders gemacht: Dort wird ein gemeinsames Interface definiert, und der
-Interpreter macht selbst keine aktive Fallunterscheidung. Diese passiert in den implementierenden Klassen für das `FunVal`.
-Allerdings müssen diese dann auch die Environments aufbauen und die Parameter binden - d.h. hier muss der Interpreter als
-Argument mitgegeben werden und Kernfunktionalität des Interpreters (Felder: aktuelles Environment `env`, Methoden `exec()`, `eval()`, ...) müssen von außen sichtbar sein. Das ist aus SWE-Sicht irgendwie nicht so toll. Deshalb hier der Weg andersherum: Der Interpreter unterscheidet, ob benutzerdefinierte Funktion oder Builtin.
+TODO: Hinweis: Im [@Nystrom2021] wird das leicht anders gemacht: Dort wird ein
+gemeinsames Interface definiert, und der Interpreter macht selbst keine aktive
+Fallunterscheidung. Diese passiert in den implementierenden Klassen für das
+`FunVal`. Allerdings müssen diese dann auch die Environments aufbauen und die
+Parameter binden - d.h. hier muss der Interpreter als Argument mitgegeben werden und
+Kernfunktionalität des Interpreters (Felder: aktuelles Environment `env`, Methoden
+`exec()`, `eval()`, ...) müssen von außen sichtbar sein. Das ist aus SWE-Sicht
+irgendwie nicht so toll. Deshalb hier der Weg andersherum: Der Interpreter
+unterscheidet, ob benutzerdefinierte Funktion oder Builtin.
 
-Benutzerdefinierte Funktionen werden vom Interpreter ausgeführt.
-Native Funktionen führen ihre Implementierung selbst aus.
+Benutzerdefinierte Funktionen werden vom Interpreter ausgeführt. Native Funktionen
+führen ihre Implementierung selbst aus.
 
-So muss der Interpreter nicht als Argument an jede native Funktion
-weitergereicht werden. Dafür unterscheidet der Interpreter beim Aufruf
-explizit die beiden Funktionsarten.
+So muss der Interpreter nicht als Argument an jede native Funktion weitergereicht
+werden. Dafür unterscheidet der Interpreter beim Aufruf explizit die beiden
+Funktionsarten.
 :::
-
-
 
 # Wrap-Up
 
@@ -235,7 +252,6 @@ TODO anpassen
     -   `if`: Bedingung typisierbar (Truthiness), Zweige werden geprüft
 
 ::: readings
-
 TODO anpassen
 
 Zum Thema Typechecking in L-If kann man in [@Siek2023python] in Kapitel 5.2 "Type
@@ -251,7 +267,6 @@ Zum Thema Typen kann [@Pierce2002] empfohlen werden.
 :::
 
 ::: outcomes
-
 TODO anpassen
 
 -   k2: Ich kann den Unterschied zwischen **Syntaxanalyse** und **semantischer
@@ -273,7 +288,6 @@ TODO anpassen
 :::
 
 ::: challenges
-
 TODO anpassen
 
 **Typprüfung für fehlende Expressions und Statements**
