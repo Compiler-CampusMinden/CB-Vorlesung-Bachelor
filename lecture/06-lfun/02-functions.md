@@ -96,17 +96,16 @@ unsere Pipeline einbauen. Dabei gilt es einige Randbedingungen zu beachten:
     -   Der Wert des Ausdrucks hinter `return` muss zum Funktionsrückgabetyp passen
     -   Mehrfachdefinition im selben Scope nicht erlaubt
     -   Hoisting für Funktionen
-    -   Rekursive Funktionen müssen möglich sein: Environments dürfen nicht geteilt
-        werden
+    -   Rekursive Funktionen müssen möglich sein
     -   Funktionstyp: Funktionen können Funktionen (Closures) zurückliefern
     -   Closures brauchen Zugriff auf den Definitionskontext
     -   Aufruf über Funktionsvariablen: Defaultparameter wirkungslos
-    -   Funktionsdefinition: speichert aktuellen Kontext
+    -   Funktionsdefinition: speichert Definitionskontext
     -   Funktionsaufruf:
         -   Auswertung des *Callee* (erster Ausdruck im `CallExpr`) im aktuellen
             Kontext
         -   Auswertung der Argumente (Liste mit Ausdrücken im `CallExpr`) im
-            aktuellen Kontext
+            Aufrufkontext
         -   Parameter-Scope für Funktion anlegen, Parent: Definitions-Scope der
             Funktion
         -   Default-Parameter in Parameter-Scope auswerten
@@ -120,6 +119,8 @@ unsere Pipeline einbauen. Dabei gilt es einige Randbedingungen zu beachten:
 
 -   Interessant, aber hier nicht betrachtet:
     -   Keine benannten Argumente
+    -   Ausdrücke für Defaultparameter können sich nicht auf andere Parameter
+        beziehen
     -   Prüfen, dass alle Kontrollflusswege durch eine nicht-`void`-Funktion ein
         passendes `return` haben
     -   Keine Vorwärtsdeklaration (stattdessen Hoisting, s.o.)
@@ -132,13 +133,14 @@ unsere Pipeline einbauen. Dabei gilt es einige Randbedingungen zu beachten:
 
 ::: notes
 Für die Verarbeitung einer Funktionsdeklaration im Interpreter brauchen wir einen
-neuen Wert, der die "Essenz von Funktion" ausdrückt: `FunVal`. Diesen Wert speichern
-wir unter dem Funktionsnamen im aktuellen Environment, und beim Aufruf müssen wir
-mit diesem Wert die Funktion ausführen können. Dazu brauchen wir die Liste der
-Parameter (inkl. ihres ggf. vorhandenen Ausdruck für den Defaultwert) sowie die
-Statements aus dem Funktionskörper. Außerdem brauchen wir das aktuelle Environment -
-in der Funktion (und auch den Defaultausdrücken der Parameter) kann es ja Bezüge auf
-die zum Definitionszeitpunkt sichtbaren Namen geben.
+neuen Wert, der die Laufzeitrepräsentation einer Funktion ausdrückt: `FunVal`.
+Diesen Wert speichern wir unter dem Funktionsnamen im aktuellen Environment, und
+beim Aufruf müssen wir mit diesem Wert die Funktion ausführen können. Dazu brauchen
+wir die Liste der Parameter (inkl. ihres ggf. vorhandenen Ausdruck für den
+Defaultwert) sowie die Statements aus dem Funktionskörper. Außerdem brauchen wir das
+aktuelle Environment - in der Funktion (und auch den Defaultausdrücken der
+Parameter) kann es ja Bezüge auf die zum Definitionszeitpunkt sichtbaren Namen
+geben.
 
 In Vorgriff auf die *builtin* Funktionen legen wir ein gemeinsames Interface
 `Callable` an, welches ein `Value` ist.
@@ -189,12 +191,12 @@ neue `FunVal` tragen wir unter dem Funktionsnamen im aktuellen Environment ein.
 Wir erkennen einen Funktionsaufruf im AST an einem `CallExpr`-Knoten.
 
 Um den Aufruf zu interpretieren, müssen wir zuerst den *Callee* evaluieren, d.h. die
-erste Expression im aktuellen Kontext auswerten. Dies sollten ein `Callable`
-zurückliefern. Im Moment kennen wir nur `FunVal`, aber wir werden für native
-Funktionen noch ein weiteres `Callable` definieren, das `NativeFunVal`.
+erste Expression im aktuellen Kontext (Aufrufkontext) auswerten. Dies sollten ein
+`Callable` zurückliefern. Im Moment kennen wir nur `FunVal`, aber wir werden für
+native Funktionen noch ein weiteres `Callable` definieren, das `NativeFunVal`.
 
-Dann müssen wir alle Argumente im aktuellen Kontext auswerten und die Liste der
-Werte festhalten.
+Dann müssen wir alle Argumente ebenfalls im Aufrufkontext auswerten und die Liste
+der Werte festhalten.
 
 Wenn wir die tatsächliche Funktion über das `FunVal` kennen und die Liste der
 Argumentwerte haben, können wir `apply()` aufrufen. Hier passiert dann die
@@ -363,8 +365,8 @@ protected Value apply(FunVal fn, List<Value> args) {
 :::: notes
 Wenn beim Ausführen des Funktionskörpers die neue `ReturnSignal` geworfen wurde,
 dann fangen wir sie und geben den darin verpackten Wert als Ergebnis des
-Funktionsaufrufs zurück. Wenn es kein Ergebnis gab (`void`-Funktionen ...), dann
-liefern wir `UNIT` zurück als `void`-Wert.
+Funktionsaufrufs zurück. Wenn es kein Ergebnis gab (etwa bei `void`-Funktionen ...),
+dann liefern wir `UNIT` zurück als `void`-Wert.
 
 In jedem Fall müssen wir das Environment auf das vor dem Funktionsaufruf geltende
 zurücksetzen. Das kann man in Java prima mit dem `finally` erledigen.
@@ -372,7 +374,7 @@ zurücksetzen. Das kann man in Java prima mit dem `finally` erledigen.
 ::: tip
 Bei der Interpretation eines `BlockStmt` haben wir eine ähnliche Situation, wo wir
 ein neues Environment erzeugen, dann die Statements untersuchen bzw. ausführen und
-schließlich das Environment wieder auf das ursprünglichen Environment zurücksetzen
+schließlich das Environment wieder auf das ursprüngliche Environment zurücksetzen
 müssen.
 
 Auch hier *könnten* wir sicherheitshalber mit `try`/`finally` arbeiten - aber es ist
@@ -546,7 +548,9 @@ public class InterpreterLfun extends InterpreterLif {
 Im Typechecker müssen wir `check(Stmt)` um neue Fälle für `FunDecl` und `ReturnStmt`
 ergänzen. Für das `ReturnStmt` können wir ähnlich wie im Nameresolver den Trick mit
 dem Stack für `FunDecl` einsetzen, um an den Rückgabetyp der aktuellen Funktion zu
-kommen und diesen mit dem Typ des Ausdruck im `ReturnStmt` vergleichen zu können.
+kommen und diesen mit dem Typ des Ausdrucks im `ReturnStmt` vergleichen zu können.
+
+Interessanter ist die Prüfung einer `CallExpr`:
 :::
 
 ``` java
@@ -576,8 +580,8 @@ eine `FunDecl` gespeichert haben, dann rufen wir die Funktion direkt auf:
 Anderenfalls rufen wir vermutlich gerade eine Closure auf (von der kennen wir nur
 die `FunType`). Hier kennen wir nur den `FunType` und nicht die `FunDecl` (die war
 irgendwo in einem lokalen Kind-Scope, den wir hier nicht sehen). In diesem Fall
-fehlen uns die Informationen zu Defaultparametern, weshalb die Argumenteliste exakt
-so lang sein muss die die Parameterliste. Zusätzlich müssen die Typen paarweise
+fehlen uns die Informationen zu Defaultparametern, weshalb die Argumentliste exakt
+so lang sein muss wie die Parameterliste. Zusätzlich müssen die Typen paarweise
 kompatibel sein.
 :::
 
@@ -644,23 +648,23 @@ protected void checkFullArguments(List<Expr> args, List<Type> params) {
 ::: tip
 Die Operation `skip(n)` in einem Stream überspringt die ersten `n` Elemente. Die
 weiteren Operationen arbeiten dann nur auf den verbleibenden Elementen (bzw. werden
-nicht ausgeführt, falls der Stream wird beim skippen leer geworden ist).
+nicht ausgeführt, falls der Stream wird durch `skip()` leer geworden ist).
 
 Die Operation `limit(n)` betrachtet umgekehrt nur die ersten `n` Elemente im Stream.
 
 In `checkFullArguments()` prüfen wir zunächst, ob die Längen der Parameterliste und
-der Argumenteliste gleich sind. Falls ja, prüfen wir paarweise den Typ eines
-Parameters und eines Arguments. Diese Funktion wird beim Prüfen von Closures
-genutzt, weil hier an der Aufrufstelle nur das `FunType` bekannt ist und
-Informationen über mögliche Defaultparameter fehlen.
+der Argumentliste gleich sind. Falls ja, prüfen wir die Typen von Parametern und
+Argumenten paarweise. Diese Funktion wird beim Prüfen von Closures genutzt, weil
+hier an der Aufrufstelle nur das `FunType` bekannt ist und Informationen über
+mögliche Defaultparameter fehlen.
 
 In `checkArgsWithDefaults()` haben wir den Fall, dass wir bei Bedarf Defaultwerte
 nutzen können. Wir schließen zunächst aus, dass wir mehr Argumente als
 Funktionsparameter haben. Weniger Argumente als Funktionsparameter sind ok, so lange
-wir für die restlichen Parameter Defaults haben. Wir skippen entsprechend soviele
+wir für die restlichen Parameter Defaults haben. Wir skippen entsprechend so viele
 Parameter, wie wir Argumente bekommen haben, und prüfen für die restlichen
-Parameter, ob der Initialisierungsausdruck gesetzt ist. Falls das passt, müssen wir
-nun nur noch die vorhanden Argumente mit den dazugehörigen Parametern paarweise
+Parameter, ob der Initialisierungsausdruck gesetzt ist. Wenn das erfüllt ist, müssen
+wir nun nur noch die vorhanden Argumente mit den dazugehörigen Parametern paarweise
 prüfen (deshalb das `limit()` auf die Anzahl der Argumente).
 :::
 ::::
