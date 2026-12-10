@@ -12,13 +12,13 @@ Funktionen können auch den Rückgabetyp `void` haben und am Ende ihres Körpers
 Rückgabewert enden.
 
 Ein Funktionsaufruf ist ein Ausdruck: Sein erster Teilausdruck muss einen
-Funktionswert ergeben, die übrigen Teilausdrücke liefern die Argumente. Deshalb
-können sowohl benannte Funktionen als auch zurückgegebene Funktionen aufgerufen
-werden. Bei jedem Aufruf entstehen neue lokale Bindungen für Parameter und
-Funktionskörper. Namen werden lexikalisch aufgelöst; eine Funktion behält für
-spätere Aufrufe den Bezug zu ihrem Definitionskontext. So können lokale Funktionen
-als Closures auf Werte aus einem umgebenden Aufruf zugreifen, auch nachdem dieser
-Aufruf beendet ist.
+Funktionswert ergeben, die übrigen ausgewerteten Teilausdrücke liefern die
+Argumente. Deshalb können sowohl benannte Funktionen als auch zurückgegebene
+Funktionen aufgerufen werden. Bei jedem Aufruf entstehen neue lokale Bindungen für
+Parameter und Funktionskörper. Namen werden lexikalisch aufgelöst; eine Funktion
+behält für spätere Aufrufe den Bezug zu ihrem Definitionskontext. So können lokale
+Funktionen als Closures auf Werte aus einem umgebenden Aufruf zugreifen, auch
+nachdem dieser Aufruf beendet ist.
 
 Parameter können Defaultausdrücke besitzen; fehlende Argumente werden nur für
 entsprechend belegte Parameter ersetzt. Durch Hoisting können Funktionen im
@@ -37,7 +37,7 @@ Mit L-Fun erweitern wir unser Lispy um Funktionen.
 Wir unterscheiden zwei Arten von Funktionen: **Benutzerdefinierte Funktionen**
 werden in Lispy formuliert und müssen entsprechend in unserer Interpreter-Pipeline
 verarbeitet werden (Parsen, Prüfen, Interpretieren). Die **eingebauten Funktionen**
-(auch manchmal "*native*" oder "*builtin*" Funktionen genannt) werden dagegen in der
+(auch "*native*" oder "*builtin*" Funktionen genannt) werden dagegen in der
 Hostsprache des Interpreters (bei uns ist das Java) implementiert und stehen den
 Usern von Lispy zur Verfügung und können dort wie benutzerdefinierte Funktionen
 aufgerufen werden.
@@ -56,12 +56,12 @@ Mit dem Keyword `defn` können wir Funktionen definieren.
 (foo 1)
 ```
 
-:::: notes
-Über die Form `defn` definieren wir Funktionen. Diese haben eine Liste mit
-Parametern (ggf. leer) und einen Rückgabetyp, gefolgt von einer (nichtleeren) Folge
-von Statements. Mit der `return`-Form können wir ein Ergebnis zurückliefern. Dabei
-muss der Typ des Return-Ausdrucks zum Rückgabetyp der Funktion passen. Ein `return`
-darf nur innerhalb einer Funktion vorkommen.
+::::: notes
+Über die Form `defn` definieren wir Funktionen. Diese haben einen Namen, eine Liste
+mit Parametern (ggf. leer) und einen Rückgabetyp, gefolgt von einer (nichtleeren)
+Folge von Statements. Mit der `return`-Form können wir ein Ergebnis zurückliefern.
+Dabei muss der Typ des Ausdrucks hinter `return` zum Rückgabetyp der Funktion
+passen. Ein `return` darf nur innerhalb einer Funktion vorkommen.
 
 Für den Aufruf verwenden wir die in Lisp übliche Semantik: Das erste Symbol in einer
 Liste wird als Funktion (oder Operator) interpretiert. D.h. `(foo 1)` ruft die
@@ -89,8 +89,30 @@ Funktionen müssen auch nichts zurückliefern:
 (wuppie 1)
 ```
 
+Die `42` ist eine `eform` (Expression), die als `ExprStmt` im AST auftaucht und
+damit das letzte (und zufällig einzige) Statement in der Funktion `wuppie()` ist.
+Danach endet die Funktion.
+
+::: important
+## Designentscheidung: Return und Rückgabetyp von Funktionen
+
+In Lispy wird geprüft, dass der Typ des Ausdrucks hinter dem `return` dem
+Rückgabetyp der Funktion entspricht.
+
+Bei Funktionen mit `void`-Rückgabetyp ist der Einsatz von `return` zwar möglich, ist
+aber eingeschränkt: Es muss ein Ausdruck angegeben werden, und dieser muss den Typ
+`void` haben. `void`-Funktionen sollten deshalb auf `return` verzichten und regulär
+mit dem Ende des Funktionskörpers enden.
+
+Genau betrachtet müsste der Typechecker für nicht-`void`-Funktionen noch mehr
+prüfen: Hier müsste prinzipiell für alle Kontrollflusswege durch die Funktion
+sichergestellt sein, dass diese irgendwann mit einem `return` enden. Diese Prüfung
+ist etwas komplexer, weshalb wir auf diese Prüfung in unserem Typechecker
+verzichten.
+:::
+
 ::: tip
-## Parameter vs. Argumente
+## Begriffe: Parameter vs. Argumente
 
 Die Begriffe "Parameter" und "Argument" werden häufig synonym verwendet.
 
@@ -102,7 +124,7 @@ werden dagegen Argumente übergeben: In `(foo 1)` ist der Ausdruck `1` ein
 (Wir werden noch sehen, dass beim Aufruf die Argumente ausgewertet und an die
 Parameter gebunden werden.)
 :::
-::::
+:::::
 
 # L-Fun: Eingebaute (native) Funktionen
 
@@ -158,14 +180,22 @@ Lispy noch ein weiterer lokaler Scope, in dem die Parameter einer Funktion gebun
 werden. Wir haben also bei der Ausführung
 `parent scope <- parameter scope <- function body scope`.
 
-Im Fall von `wuppie()` haben wir dreimal `x`: einmal im globalen Scope, einmal als
-Funktionsparameter, und ein drittes Mal als lokale Variable im Funktionskörper.
-Durch die Konstruktion der Scopes ist das in Lispy erlaubt; der Parameter-Name
-verdeckt die Variable im globalen Scope und die lokale Definition im Body-Scope
-verdeckt den Parameter im umgebenden Parameter-Scope.
+Im Fall von `wuppie()` haben wir dreimal `x` definiert: einmal im globalen Scope,
+einmal als Funktionsparameter, und ein drittes Mal als lokale Variable im
+Funktionskörper. Durch die Konstruktion der Scopes (globaler Scope, darunter
+Parameter-Scope, darunter Body-Scope der Funktion) ist das in Lispy erlaubt; der
+Parameter-Name `x` verdeckt die Variable `x` im globalen Scope und die lokale
+Definition von `x` im Body-Scope verdeckt den Parameter `x` im umgebenden
+Parameter-Scope.
+
+**Vorsicht**: Eine echte Mehrfachdefinition ist aber immer noch nicht erlaubt: `x`
+dürfte weder im globalen Scope erneut definiert werden, noch dürfte ein zweiter
+Parameter diesen Namen tragen, noch dürfte es im Funktions-Scope eine weitere
+Definition von `x` geben. (Eine weitere Verschachtelung mit `let` und darin neuen
+lokalen `x` wäre natürlich erlaubt.)
 
 ::: tip
-## Scope vs. Environment (vs. Symboltabelle)
+## Unterscheidung Scope vs. Environment (vs. Symboltabelle)
 
 Ein *Scope* bezeichnet in Programmiersprachen einen **Sichtbarkeitsbereich**.
 
@@ -213,7 +243,7 @@ Funktionen können sich rekursiv aufrufen:
 (fact 3)
 ```
 
-:::: notes
+::::: notes
 Für lexikalisches Scoping und Closures muss der Parameter-Scope eines Aufrufs am
 gespeicherten Definitions-Environment der aufgerufenen Funktion hängen. Die Aufrufe
 bilden zwar eine zeitliche Aufrufkette, aber nicht notwendigerweise eine
@@ -232,103 +262,40 @@ Parameter-Scope ist.
 Erst bei Abschluss der Rekursion bauen sich diese Environments wieder ab -
 entsprechend muss man hier auf eine wirksame Abbruchbedingung achten.
 
+::: tip
 Für den Aufruf `(fact 3)` kann man sich die Aufrufe so vorstellen:
 
-    CALL STACK (temporal nesting)
+    Aufrufkette: zeitliche Verschachtelung
 
-    +--------------------------+
-    | fact(0)                  |
-    | Parameter Scope: n = 0   |
-    | Function Body Scope      |
-    +--------------------------+
-                 |
-                 v
-    +--------------------------+
-    | fact(1)                  |
-    | Parameter Scope: n = 1   |
-    | Function Body Scope      |
-    +--------------------------+
-                 |
-                 v
-    +--------------------------+
-    | fact(2)                  |
-    | Parameter Scope: n = 2   |
-    | Function Body Scope      |
-    +--------------------------+
-                 |
-                 v
-    +--------------------------+
-    | fact(3)                  |
-    | Parameter Scope: n = 3   |
-    | Function Body Scope      |
-    +--------------------------+
+    +-------------------------+
+    | fact(3)                 |
+    | Parameter: n = 3        |
+    | wartet auf fact(2)      |
+    +-------------------------+
+                |
+                v
+    +-------------------------+
+    | fact(2)                 |
+    | Parameter: n = 2        |
+    | wartet auf fact(1)      |
+    +-------------------------+
+                |
+                v
+    +-------------------------+
+    | fact(1)                 |
+    | Parameter: n = 1        |
+    | wartet auf fact(0)      |
+    +-------------------------+
+                |
+                v
+    +-------------------------+
+    | fact(0)                 |
+    | Parameter: n = 0        |
+    | liefert 1 zurück        |
+    +-------------------------+
 
-Dabei werden schrittweise die Environments aufgebaut:
-
-    ENVIRONMENT REFERENCES
-
-    +-----------------------------------------------------------------+
-    | Global Environment                                              |
-    | fact -> Function                                                |
-    +-----------------------------------------------------------------+
-           ^              ^              ^              ^
-           |              |              |              |
-           | definition   | definition   | definition   | definition
-           | environment  | environment  | environment  | environment
-           |              |              |              |
-    +------------------+  |              |              |
-    | fact(3)          |  |              |              |
-    | Parameter Scope  |  |              |              |
-    | n = 3            |  |              |              |
-    +------------------+  |              |              |
-           ^              |              |              |
-           |              |              |              |
-    +------------------+  |              |              |
-    | Function Body    |  |              |              |
-    | Scope            |  |              |              |
-    +------------------+  |              |              |
-                          |               \             |
-                   +------------------+    |            |
-                   | fact(2)          |    |            |
-                   | Parameter Scope  |    |            |
-                   | n = 2            |    |            |
-                   +------------------+    |            |
-                          ^                |            |
-                          |                |            |
-                   +------------------+    |            |
-                   | Function Body    |    |            |
-                   | Scope            |    |            |
-                   +------------------+    |            |
-                                           |            |
-                             +------------------+       |
-                             | fact(1)          |       |
-                             | Parameter Scope  |       |
-                             | n = 1            |       |
-                             +------------------+       |
-                                    ^                   |
-                                    |                   |
-                             +------------------+       |
-                             | Function Body    |       |
-                             | Scope            |       |
-                             +------------------+       |
-                                                        |
-                                       +------------------+
-                                       | fact(0)          |
-                                       | Parameter Scope  |
-                                       | n = 0            |
-                                       +------------------+
-                                              ^
-                                              |
-                                       +------------------+
-                                       | Function Body    |
-                                       | Scope            |
-                                       +------------------+
-
-Dabei "sieht" jedes Environment nur das jeweilige Eltern-Environment, d.h. die
-Verzeigerung der Kette geht nach oben.
-
-Nach jedem Aufruf wird der jeweilige Funktionskörper-Scope und anschließend der
-Parameter-Scope abgebaut und der Kontrollfluss kehrt zum Aufrufer zurück:
+Die Aufrufe entstehen nacheinander. Sobald `fact(0)` zurückkehrt, werden die
+vorherigen Aufrufe der Reihe nach fortgesetzt.
 
     fact(0)  ->  1
        |
@@ -341,8 +308,38 @@ Parameter-Scope abgebaut und der Kontrollfluss kehrt zum Aufrufer zurück:
        v
     fact(3)  ->  3 * 2 = 6
 
+Bei den Environment-Referenzen haben wir eine lexikalische Verschachtelung:
+
+                       +---------------------------------+
+                       | Global Environment              |
+                       | fact -> Funktionswert           |
+                       +---------------------------------+
+                          ^        ^        ^         ^
+                          |        |        |         |
+                        definiert in allen fact-Aufrufen
+                          |        |        |         \
+                   +------+        |        +-----+    +-------------+
+                   |               |              |                  |
+           +-------------+   +-------------+   +-------------+   +-------------+
+           | fact(3)     |   | fact(2)     |   | fact(1)     |   | fact(0)     |
+           | Param Scope |   | Param Scope |   | Param Scope |   | Param Scope |
+           | n = 3       |   | n = 2       |   | n = 1       |   | n = 0       |
+           +-------------+   +-------------+   +-------------+   +-------------+
+                   ^               ^                 ^                 ^
+                   |               |                 |                 |
+             +-----------+    +-----------+    +-----------+     +-----------+
+             | Body      |    | Body      |    | Body      |     | Body      |
+             | Scope     |    | Scope     |    | Scope     |     | Scope     |
+             +-----------+    +-----------+    +-----------+     +-----------+
+
+Jeder Parameter-Scope verweist auf das **Definitions-Environment der Funktion**,
+hier also auf das globale Environment. Der jeweilige Funktionskörper-Scope ist ein
+Kind des zugehörigen Parameter-Scopes. Die zeitliche Aufrufkette erzeugt daher keine
+entsprechende Kette von Eltern-Environments.
+:::
+
 ::: tip
-## Exkurs: Tail Recursion
+## Exkurs: Tail Recursion (Endrekursion)
 
 Ein rekursiver Aufruf steht in einer **Endposition** (*tail position*), wenn die
 Funktion nach der Rückkehr aus diesem Aufruf nichts mehr berechnen muss, sondern
@@ -361,24 +358,26 @@ stattdessen den aktuellen Aufrufkontext für den nächsten Aufruf wiederverwende
 der Rekursion wird dann intern gewissermaßen eine Schleife. Das nennt man
 **Endrekursionsoptimierung** (*tail-call optimization*). Auch dabei müssen die
 Bindungen der Parameter für den nächsten Aufruf natürlich die neuen Werte erhalten.
+Ohne Tail-Call-Optimierung würden Java-Aufrufstack und
+Interpreter-Ausführungskontext mit jeder Rekursion weiter wachsen.
 
 Endrekursion ist zunächst nur eine Eigenschaft des Programms; daraus folgt noch
-nicht, dass unser Interpreter diese Optimierung tatsächlich durchführt. Die JVM
-optimiert solche Aufrufe für uns nicht verlässlich automatisch, und unser
-Java-Interpreter nutzt für die Ausführung weiterhin normale Funktionsaufrufe. Wir
-könnten eine Endrekursionsoptimierung selbst einbauen, werden das in diesem Semester
-aber nicht tun, um den Scope nicht zu sprengen.
+nicht, dass unser Interpreter diese Optimierung tatsächlich durchführt. Java
+garantiert keine Tail-Call-Optimierung, und unser in Java implementierter
+Interpreter nutzt für die Ausführung weiterhin normale Funktionsaufrufe. Wir könnten
+eine Endrekursionsoptimierung selbst einbauen, werden das in diesem Semester aber
+nicht tun, um den Scope nicht zu sprengen.
 :::
-::::
+:::::
 
 # L-Fun: Beispiel While-Schleife mit rekursiven Funktionen
 
 ::: notes
 Wir haben in Lispy keine Zuweisung. Entsprechend hatten wir auch keine klassischen
-Schleifen modelliert, da diese eine modifizierbare Bedingung (beispielsweise eine
-schreibbare Variable oder Nebeneffekte) brauchen, und wir hatten uns mit dem
-`times`-Konzept beholfen. Dort hat der Interpreter einen angegebenen Namen pro
-Durchlauf an den vom Interpreter verwalteten Zähler gebunden.
+Schleifen modelliert, da wir hier eine in irgendeiner Form modifizierbare Bedingung
+(beispielsweise eine schreibbare Variable oder Nebeneffekte) brauchen, und wir
+hatten uns mit dem `times`-Konzept beholfen. Dort hat der Interpreter einen
+angegebenen Namen pro Durchlauf an den vom Interpreter verwalteten Zähler gebunden.
 
 Mit rekursiven Funktionen können wir nun die Funktionalität einer `while`-Schleife
 modellieren:
@@ -429,12 +428,12 @@ gegeben unsere Modellierung des Interpreters? (vgl. Challenges)
 
 ## Aufruf mit Akkumulator
 
-In `countdown()` haben wir ohne Rückgabewert gearbeitet. Wenn einen Rückgabewert
-(und entsprechende `return`-Formen) hätte und man mit dem Rückgabewert tatsächlich
-noch etwas berechnen wollte, dann würde das jeweils **nach** dem rekursiven Aufruf
-passieren. In Sprachen, die Tail Recursion unterstützen, wäre das schlecht: Durch
-die Berechnung nach dem rekursiven Aufruf hätten wir eben keine Tail Recursion mehr
-und müssten auf die Vorteile verzichten.
+In `countdown()` haben wir ohne Rückgabewert gearbeitet. Wenn die Funktion einen
+Rückgabewert (und entsprechende `return`-Formen) hätte und man mit dem Rückgabewert
+tatsächlich noch etwas berechnen wollte, dann würde das jeweils **nach** dem
+rekursiven Aufruf passieren. In Sprachen, die Tail Recursion unterstützen, wäre das
+schlecht: Durch die Berechnung nach dem rekursiven Aufruf hätten wir eben keine Tail
+Recursion mehr und müssten auf die Vorteile verzichten.
 
 Man kann sich hier mit einem "Akkumulator" behelfen: Das Ergebnis der Berechnung auf
 einer Rekursionsstufe wird als Argument in den rekursiven Aufruf mit übergeben.
@@ -472,11 +471,13 @@ Position der Parameter mit Defaultwert in der Parameterliste keine Rolle:
 ```
 
 ::: notes
-Beim Aufruf werden die Parameter von *links her* an die übergebenen Werte gebunden.
+Bei jedem Aufruf werden die Parameter von *links her* an die übergebenen Werte
+gebunden.
 
 Wenn weniger Argumente übergeben werden als Parameter vorhanden sind, werden die
-restlichen Parameter mit ihren Defaultwerten belegt. Wenn dabei ein Parameter keinen
-Default hat, ist dies ein Fehler und muss vom Typechecker zurückgewiesen werden.
+restlichen Parameter mit ihren Defaultwerten belegt. Diese werden dazu bei Bedarf in
+jedem Aufruf neu evaluiert. Wenn dabei ein Parameter keinen Default hat, ist dies
+ein Fehler und muss vom Typechecker zurückgewiesen werden.
 
 Bei `(defn f ((x:int 10) (y:int)) ...)` wäre `(f 2)` ein Fehler! Das Argument `2`
 bindet an `x` (das passt), während für `y` das Argument im Aufruf fehlt. Da `y` aber
@@ -517,18 +518,19 @@ dem Aufruf definiert werden kann:
 (foo 4)         ;; (bar 3) -> (foo 2) -> (bar 1) -> (foo 0) -> 0
 ```
 
-::: notes
+::::: notes
 Da sich die Funktionen gegenseitig aufrufen, gibt es ein Problem beim Auflösen der
 Namen und auch beim Evaluieren der Aufrufe: In `foo()` ist `bar()` noch nicht
 bekannt! Für dieses Henne-Ei-Problem gibt es mehrere Lösungsansätze, beispielsweise
 über Vorwärtsdeklaration von Funktionen oder Hoisting.
 
-## Forward Declaration (Vorwärtsdeklaration)
+## Forward Declaration
 
-In Sprachen wie C begegnet man diesem Problem mit der **Forward Declaration**. Dabei
-gibt man nur die Signatur der Funktion an und kann sie dann benutzen (aufrufen).
-Irgendwann muss in dem Scope dann aber auch genau eine Definition der Funktion (also
-mit Funktionskörper) kommen ... (siehe Übungsblatt).
+In Sprachen wie C oder C++ begegnet man diesem Problem mit der **Forward
+Declaration** (Vorwärtsdeklaration). Dabei gibt man nur die Signatur der Funktion an
+und kann sie dann benutzen (aufrufen). Irgendwann muss in dem Scope dann aber auch
+genau eine Definition der Funktion (also mit Funktionskörper) kommen ... (siehe
+Übungsblatt).
 
 ``` cpp
 int bar(int);               // forward declaration
@@ -550,41 +552,56 @@ int bar(int n) {
 }
 ```
 
-## Hoisting
+In `foo()` rufen wir `bar()` auf. Damit der Compiler prüfen kann, ob dieser Aufruf
+korrekt ist, braucht er in C/C++ die Signatur, die vorher über eine "Forward
+Declaration" bekannt gemacht wird. Diese Vorwärtsdeklaration kann im Gegensatz zur
+eigentlichen Definition beliebig oft wiederholt werden.
 
-In Sprachen wie JavaScript werden die Funktionsdefinition virtuell nach oben in
+Für `foo()` brauchen wir im obigen Beispiel keine Vorwärtsdeklaration - diese
+Funktion wird erst in `bar()` aufgerufen und wurde vorher definiert.
+
+## Hoisting von Funktionen
+
+In Sprachen wie JavaScript werden die Funktionsdefinitionen virtuell nach oben in
 ihrem jeweiligen Block/Scope gezogen.
 
 Man macht einen zusätzlichen Pass über den AST und baut die Scopes auf/ab und
 behandelt zunächst nur alle Funktionsdefinitionen und bindet ihre Namen an die
-Definition im aktuellen Scope. Dabei kann man bereits Fehler wie Mehrfachdefinition
-von Funktionen im selben Scope finden. Im zweiten Pass macht man dann das übliche
-Nameresolving und im dritten Pass das Typechecking - dadurch sind dann die
-Funktionsnamen bereits bekannt und wir können bei Funktionsaufrufen prüfen, ob diese
-sichtbar sind und korrekt verwendet werden: Anzahl und Typen der Parameter
-vs. übergebene Argumente, Typ des Return-Ausdrucks vs. Funktionsrückgabetyp, keine
-Zuweisung an Funktionen, ...
+Definition (`FunDecl`-Knoten im AST) im aktuellen Scope. Dabei kann man bereits
+Fehler wie Mehrfachdefinition von Funktionen im selben Scope finden. Im zweiten Pass
+macht man dann das übliche Nameresolving und im dritten Pass das Typechecking -
+dadurch sind dann die Funktionsnamen bereits bekannt und wir können bei
+Funktionsaufrufen prüfen, ob diese sichtbar sind und korrekt verwendet werden:
+Anzahl und Typen der Parameter vs. übergebene Argumente, Typ des Return-Ausdrucks
+vs. Funktionsrückgabetyp, keine Zuweisung an Funktionen, ...
 
+::: important
 **Wichtig**: Wenn man das macht, dann muss man das auch für den Interpreter analog
-implementieren. Auch hier muss ja beim Aufruf das Funktions-Value `FunVal` der
-Funktion (analog zur Definition `FunDecl` der Funktion in der semantischen Analyse)
-vorhanden sein, weil man sonst ja gar nicht weiß, was man da ausführen/evaluieren
-soll.
+implementieren. Auch hier muss ja beim Aufruf das entsprechende Funktionswert
+`FunVal` der Funktion (analog zur Definition `FunDecl` der Funktion in der
+semantischen Analyse) vorhanden sein, weil man sonst ja gar nicht weiß, was man da
+ausführen/evaluieren soll. D.h. man muss auch im Interpreter beim Betreten eines
+Scopes dann zunächst alle `FunDecl`-Knoten in diesem Scope einmal als `FunVal` in
+dem Environment definieren (vgl. [L-Fun: Benutzerdefinierte
+Funktionen](02-functions.md).
+:::
 
 In **Lispy** werden wir **Hoisting für Funktionen** (und später in L-Class für
 Methoden) anwenden.
 
-Merkregel für Lispy: **Funktionen werden in ihrem jeweiligen Scope vorab gebunden**.
-Das gilt auch für lokale Scopes, wie sie beispielsweise durch ein `let` oder
-`if`/`else` oder `times` aufgespannt werden.
+Merkregel für Lispy: **Beim Betreten eines Scopes werden die Funktionsdefinitionen
+dieses Scopes vorab gebunden**. Das gilt auch für lokale Scopes, wie sie
+beispielsweise durch ein `let` oder `times` oder in den Zweigen des `if`/`else`
+aufgespannt werden. Bei `if`/`else` kann ein interessanter Sonderfall auftreten:
+Eine Funktion könnte im `if`-Zweig definiert, aber im `else`-Zweig aufgerufen
+werden. Da beide Zweige unabhängige Scopes darstellen, wäre dies trotz Hoisting ein
+Fehler.
 
-ist eine gute Regel. Präzisieren Sie aber, ob das auch für lokale
-Funktionsdefinitionen in Funktionskörpern, let-Blöcken und if-Zweigen gilt. Wichtig
-ist die Unterscheidung: Ein Funktionsname kann für die statische Prüfung im Scope
-bekannt sein; ein Funktionswert muss beim tatsächlich ausgeführten Aufruf auch
-verfügbar sein. Gerade bei bedingt ausgeführten Definitionen sollte das spätere
-Interpreterverhalten zu Ihrer Hoisting-Regel passen.
+::: tip
+Trotz Hoisting bleibt die mehrfache Definition von Funktionen im selben Scope nicht
+erlaubt.
 :::
+:::::
 
 # L-Fun: Closures
 
@@ -616,6 +633,9 @@ Erzeugen "in sich ein": Das `n` in `add()` hängt direkt vom konkreten Aufruf vo
 `makeAdder()` ab und muss in `add()` "gefangen" werden. Das nennt man auch
 **Closure**.
 
+Eine Closure speichert eine Referenz auf das Definitions-Environment. Sie kopiert in
+Lispy nicht die dort vorhandenen Werte.
+
 Wenn man die zurückgelieferte Funktion `add()` später aufruft, kann man immer noch
 auf den lokalen Kontext zum Zeitpunkt der Erzeugung zugreifen, auch wenn dieser
 Kontext eigentlich längst nicht mehr existieren sollte, da die äußere Funktion
@@ -636,7 +656,7 @@ Entsprechend hat auch die Variable `addFive` diesen Typ - wir initialisieren sie
 dem Ergebnis eines `makeAdder()`-Aufrufs ...
 
 ::: tip
-## Exkurs: Closure vs. Closure
+## Exkurs: Veränderliche Environments vs. persistente Environments als Closure
 
 Wer genau hinschaut, stellt fest, dass die Lispy-Closures recht großzügig sind. Sie
 schließen immer den **gesamten** lokalen Kontext mit ein - auch Namen, die erst
@@ -651,7 +671,7 @@ Thema.
 :::
 ::::
 
-# L-Fun Konkrete Syntax
+# L-Fun: Konkrete Syntax
 
 ::: notes
 Wie immer ergänzen wir die bisherige konkrete Syntax mit den neuen Regeln:
@@ -716,15 +736,15 @@ Eine Funktion hat einen Namen, eine (ggf. leere) Parameterliste, einen Rückgabe
 und einen nichtleeren Funktionskörper (Liste von Statements).
 
 Die Parameter haben jeweils einen Namen und einen Typ und optional einen
-Defaultwert.
+Defaultwert. Die Position von Parameter mit und ohne Defaultwert ist beliebig.
 
 Es steht ein `return` zur Verfügung, um aus einer Funktion einen Wert zurückgeben zu
 können. Diese `return`-Form darf nur innerhalb von Funktionen stehen - außerhalb von
 Funktionen ergibt sie keinen Sinn. Es ist mit CFG syntaktisch aber schwierig zu
 prüfen, ob ein `return` innerhalb einer Funktion auftaucht. Wir werden diese Prüfung
-deshalb späteren Bausteinen, konkret dem Nameresolver überlassen. Der Typ des
-Ausdrucks muss zusätzlich dem deklarierten Rückgabetyp der Funktion entsprechen.
-Diese Prüfung wird im Typechecker durchgeführt.
+deshalb späteren Bausteinen überlassen: Ob `return` innerhalb einer Funktion steht,
+prüft der Nameresolver. Ob der Rückgabewert zum Funktionstyp passt, prüft der
+Typechecker.
 
 ::: tip
 **Anmerkung**: Ein `return` braucht in unserer konkreten Syntax immer einen
@@ -752,13 +772,13 @@ modellieren. Deshalb formulieren wir einen Funktionsaufruf als
 erste `eform` ist.
 
 ::: tip
-## Designentscheidung Funktionen vs. Operatoren
+## Designentscheidung Aufruf von Funktionen vs. Operatoren
 
 Mit der Form `'(' eform eform* ')'` hat der Funktionsaufruf dieselbe Form wie
 beispielsweise eine Addition `(+ 1 2)` - der Parser beziehungsweise AST-Builder muss
 die vorgesehenen Operatorformen als solche erkennen.
 
-Oft sieht man in Lisp-Dialekten auf der Syntaxebene keine Unterscheidung zwischen
+Oft sieht man in Lisp-Dialekten auf der Syntaxebene *keine* Unterscheidung zwischen
 Funktionsaufrufen und Operatoranwendungen. D.h. `(+ 1 2)` wäre dann ein normaler
 Funktionsaufruf der Funktion `+`. Das macht die Grammatik extrem einfach und
 übersichtlich und sorgt für eine uniforme Behandlung von Funktionen und Operatoren,
@@ -766,6 +786,10 @@ verlagert aber einen großen Teil der bereits im Parser möglichen Prüfungen au
 spätere Phase im Interpreter/Compiler. Andererseits könnte man in Verbindung mit dem
 Konzept von eingebauten Funktionen mit einem sehr kleinen Sprachkern flexibel
 unterschiedliche Dialekte aufbauen.
+
+In Lispy trennen wir Operatoraufrufe von normalen Funktionsaufrufen bereits in der
+Grammatik bzw. im Parser. Dadurch wird das Handling in den späteren Stufen
+einfacher.
 :::
 
 ## Funktionstyp
@@ -787,7 +811,6 @@ dem `->`.
 Wir berücksichtigen die neue Expression für den Funktionsaufruf sowie die neuen
 Statements für die Funktionsdefinition und das `return` über zusätzliche neue Regeln
 in unserer abstrakten Syntax:
-
 
 ``` ebnf
 Expr  = IntLiteral(Int) | AddExpr(Expr, Expr) | SubExpr(Expr, Expr)
@@ -814,7 +837,6 @@ Lfun  = [Stmt]
 :::
 
 ::: slides
-
 ``` ebnf
 ...
 ---
@@ -837,7 +859,6 @@ Lfun  = [Stmt]
 ```
 :::
 
-
 :::: notes
 ## Funktionsdefinition
 
@@ -851,9 +872,10 @@ werden. Deshalb behandeln wir die Parameter wie (lokale) Variablen und nutzen
 `VarDecl` für die Modellierung der Parameter.
 
 Der Körper der Funktion bildet einen neuen lokalen Scope, in dem die Statements der
-Funktion ausgeführt werden sollen. Damit wir das uniform behandeln und uns
-Sonderfälle ersparen können, nutzen wir hier das bereits bekannte
-`BlockStmt([Stmt])` mit einer Liste von Statements.
+Funktion ausgeführt werden sollen. In Sprachen wie Java oder C++ sieht man das
+schön: In Java und C++ bilden die geschweiften Klammern eines Funktionskörpers einen
+Block. Damit wir das uniform behandeln und uns Sonderfälle ersparen können, nutzen
+wir hier das bereits bekannte `BlockStmt([Stmt])` mit einer Liste von Statements.
 
 ## Funktionsaufrufe
 
@@ -868,6 +890,10 @@ Argumente kennt Lispy nicht.
 Wir ergänzen einen `VoidType`, den wir intern über die Möglichkeiten der Hostsprache
 (Java) realisieren. Für den Funktionstyp kapseln wir die Liste der Typen der
 Funktionsparameter (kann leer sein) und den Rückgabetyp der Funktion.
+
+Der `VoidType` ist vor allem für die Rückgabetypen von Funktionen gedacht. Als
+Parametertyp oder als Typ für Variablen macht dieser Typ nicht viel Sinn (wäre aber
+erlaubt).
 
 ::: important
 ## Designentscheidung: Defaultparameter für Closures
@@ -896,6 +922,12 @@ diese in Lispy nicht nutzen:
 ((makeAdder 5) 3)   ;; ok -> 8
 ((makeAdder 5))     ;; error -> call to closure: need as many args as params
 ```
+
+Tipp: Innerhalb von `makeAdder()` könnte man dagegen `(add)` aufrufen, da die
+Funktion hier aus Aufrufersicht nicht über `FunType` verarbeitet wird. Bei einem
+direkten Aufruf über den Namen `add` kann der Typechecker die Defaultangaben aus der
+Funktionsdefinition berücksichtigen. Bei einem Aufruf über eine Funktionsvariable
+kennt er dagegen nur deren `FunType`.
 :::
 ::::
 
@@ -914,8 +946,8 @@ diese in Lispy nicht nutzen:
     -   Funktionsaufruf `CallExpr`
 
 ::: notes
-Der Ausbau des AST-Builders ist diesmal einfach und bleibt als Fingerübung. Auf die
-Ergänzungen im Nameresolver, Typechecker und Interpreter gehen wir in der
+Die Erweiterung des AST-Builders ist diesmal einfach und bleibt als Fingerübung. Auf
+die Ergänzungen im Nameresolver, Typechecker und Interpreter gehen wir in der
 Folgelektion [L-Fun: Benutzerdefinierte Funktionen](02-functions.md) näher ein. Die
 für native Funktionen notwendigen Änderungen schauen wir uns in der Lektion [L-Fun:
 Eingebaute Funktionen (builtins)](03-builtins.md) genauer an.
