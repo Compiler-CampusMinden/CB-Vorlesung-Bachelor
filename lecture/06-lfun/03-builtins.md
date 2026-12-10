@@ -3,9 +3,6 @@ author: Carsten Gips (HSBI)
 title: "L-Fun: Eingebaute Funktionen (builtins)"
 ---
 
-TBD
-
-<!--
 ::: tldr
 TODO anpassen
 
@@ -320,4 +317,3 @@ Fragen zur Diskussion:
 Ziel: Reflexion über Sprachdesign-Entscheidungen und deren Auswirkungen auf
 Implementierung und User.
 :::
--->
