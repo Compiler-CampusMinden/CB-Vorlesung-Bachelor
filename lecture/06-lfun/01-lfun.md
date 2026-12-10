@@ -52,6 +52,7 @@ Mit dem Keyword `defn` können wir Funktionen definieren.
     (+ x x)
     (return (+ x a)))
 
+
 (foo 1)
 ```
 
@@ -128,17 +129,14 @@ Funktionskörper bilden einen eigenen lokalen Scope:
 
 ``` clojure
 (def x : int 10)
+
 (defn foo () : int
     (return (+ x 1)))               ;; global x
-
-(foo)
 
 
 (defn bar () : int
     (def x : int 100)
     (return (+ x 1)))               ;; local x (shadowing global x)
-
-(bar)
 
 
 (defn wuppie ((x:int)) : int        ;; parameter x (shadowing global x)
@@ -210,6 +208,7 @@ Funktionen können sich rekursiv aufrufen:
     (if (== n 0)
         (return 1)
         (else (return (* n (fact (- n 1)))))))
+
 
 (fact 3)
 ```
@@ -394,8 +393,11 @@ modellieren:
             (countdown (- n 1)))))
 
 (countdown 5)
+```
 
+\bigskip
 
+``` clojure
 (defn sumto ((n:int) (acc:int)) : int
     (if (< n 1)
         (return acc)
@@ -459,8 +461,10 @@ Position der Parameter mit Defaultwert in der Parameterliste keine Rolle:
 
 ``` clojure
 (def x : int 1)
+
 (defn f ((x:int) (y:int 42)) : int
     (return (+ y x)))
+
 
 (f 2 3)         ;; 2 + 3
 (f 2)           ;; 2 + 42
@@ -596,9 +600,11 @@ zurückgeben und später aufrufen:
         (return (+ n x)))
     (return add))
 
+
 (def addFive : ((int) -> int) (makeAdder 5))
 
 (addFive 3)
+
 
 (makeAdder 5)
 ((makeAdder 5) 3)
@@ -781,7 +787,7 @@ dem `->`.
 Wir berücksichtigen die neue Expression für den Funktionsaufruf sowie die neuen
 Statements für die Funktionsdefinition und das `return` über zusätzliche neue Regeln
 in unserer abstrakten Syntax:
-:::
+
 
 ``` ebnf
 Expr  = IntLiteral(Int) | AddExpr(Expr, Expr) | SubExpr(Expr, Expr)
@@ -805,6 +811,32 @@ Type  = VoidType | FunType([Type], Type)
 
 Lfun  = [Stmt]
 ```
+:::
+
+::: slides
+
+``` ebnf
+...
+---
+Expr  = VarExpr(String)
+Stmt  = ExprStmt(Expr) | VarDecl(String, Type, Expr?) | BlockStmt([Stmt])
+Type  = IntType
+---
+Expr  = BoolLiteral(Bool) | LessThanExpr(Expr, Expr) | GreaterThanExpr(Expr, Expr)
+      | EqualsExpr(Expr, Expr) | NotEqualsExpr(Expr, Expr)
+Stmt  = IfStmt(Expr, BlockStmt([Stmt]), BlockStmt([Stmt]))
+      | TimesStmt(Expr, String, BlockStmt([Stmt]))
+Type  = BoolType
+---
+
+Expr  = CallExpr(Expr, [Expr])
+Stmt  = ReturnStmt(Expr) | FunDecl(String, Type, [VarDecl], BlockStmt([Stmt]))
+Type  = VoidType | FunType([Type], Type)
+
+Lfun  = [Stmt]
+```
+:::
+
 
 :::: notes
 ## Funktionsdefinition
