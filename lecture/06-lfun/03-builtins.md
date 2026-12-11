@@ -412,21 +412,14 @@ public class SemaInfo {
     // === Side Table ===
     public Map<Stmt, Scope> symbols = new IdentityHashMap<>();
     public Map<Expr, Resolution> decls = new IdentityHashMap<>();
-
     public Map<Expr, Type> types = new IdentityHashMap<>();
-
     public Scope globalScope = new Scope();
     public Env globalEnv = new Env();
 
     // === Prelude ===
-    public SemaInfo preloadFun(BuiltinFunDef... functions) {
-        for (BuiltinFunDef function : functions) {
-            FunDecl decl = function.toFuncDecl();
-            Callable value = function.toCallable();
-
-            globalScope.bind(function.name(), decl);
-            globalEnv.define(function.name(), value);
-        }
+    public SemaInfo preloadFun(BuiltinFunDef function) {
+        globalScope.bind(function.name(), function.toFuncDecl());
+        globalEnv.define(function.name(), function.toCallable());
         return this;
     }
 }
@@ -500,8 +493,8 @@ public class SemaInfo {
 
 \smallskip
 
--   **Builtin-Aufruf im AST**: `CallExpr(VarExpr("print"), ...)` - ohne
-    Funktionsdefinition im Quelltext
+-   **Builtin-Aufruf im AST**: `CallExpr(VarExpr("print"), ...)`
+    `\newline`{=tex}(ohne Funktionsdefinition im Quelltext!)
 
 \smallskip
 
@@ -514,8 +507,8 @@ public class SemaInfo {
 
 \smallskip
 
--   **Prelude:** Beide globale Einträge entstehen **vor Analyse und Ausführung** aus
-    derselben `BuiltinFunDef`
+-   **Prelude:** Beide globale Einträge **vor Analyse und Ausführung** aus selber
+    `BuiltinFunDef`
 
 ::: readings
 In [@Nystrom2021] kann man in Kapitel 10 "Functions" nachlesen. Auch die
