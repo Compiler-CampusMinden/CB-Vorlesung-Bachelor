@@ -4,38 +4,25 @@ title: "L-Fun: Eingebaute Funktionen (builtins)"
 ---
 
 ::: tldr
-TODO anpassen
+Builtin-Funktionen wie `print` können in Lispy aufgerufen werden, obwohl ihre
+Definition nicht im Quelltext und damit nicht im AST steht. Trotzdem benötigen
+Nameresolver und Typechecker einen sichtbaren Namen und eine Funktionssignatur. Der
+Interpreter benötigt dagegen einen ausführbaren Funktionswert.
 
-Der Typechecker ist ein zentraler Bestandteil der semantischen Analyse und prüft die
-Typkorrektheit eines Programms **vor der Ausführung**. Während die Syntaxanalyse
-(Lexer/Parser) sicherstellt, dass ein Programm syntaktisch korrekt ist, überprüft
-der Typechecker, ob es auch semantisch sinnvoll ist - etwa ob Variablen vor ihrer
-Nutzung deklariert sind, ob Operationen auf den richtigen Typen angewendet werden
-oder ob Bedingungen gültige Typen haben.
+Eine `BuiltinFunDef` hält Namen, Parametertypen, Rückgabetyp und die in Java
+geschriebene Implementierung zusammen. Für die statische Analyse erzeugen wir daraus
+eine künstliche `FunDecl` und binden sie vor der Namensauflösung im globalen Scope.
+Sie dient als Signatur für Aufrufe; ihr leerer Funktionskörper wird nicht wie eine
+normale Funktionsdefinition analysiert. Für die Laufzeit legen wir die
+Implementierung als `NativeFunVal` im globalen Environment ab. Dadurch kann der
+Interpreter den Wert mit der vom Nameresolver ermittelten Tiefe erreichen.
 
-Dazu nutzt der Typechecker **Symboltabellen**, die vom Nameresolver vorbereitet
-wurden, um Bezeichner an ihre Deklarationen zu binden. Diese Tabellen sind
-hierarchisch organisiert, um verschachtelte Scopes (z.B. Blöcke oder Funktionen)
-abzubilden. Der Typechecker traversiert den AST und prüft jeden Ausdruck und jedes
-Statement auf Typkonsistenz, indem er Regeln wie "Addition erwartet zwei Integer"
-oder "Vergleiche erwarten Integer" anwendet.
-
-Ein zentrales Konzept ist die algorithmische Umsetzung von Typurteilen (z.B.
-$\Gamma \vdash e : \tau$), die der Typechecker in Java als Funktion `check(Expr)`
-implementiert. Dabei wird für jeden Ausdruck der Typ berechnet und im Sidetable
-(`sema.types`) gespeichert, um ihn später im Interpreter zu nutzen. Besonders
-wichtig ist die Entscheidung für "Truthiness" bei Bedingungen: Statt strikt `bool`
-zu verlangen, akzeptiert der Typechecker jeden Typ und überlässt die Interpretation
-dem Interpreter - ähnlich wie in C, wo `0` als `false` und alle anderen Werte als
-`true` gelten.
-
-Der Typechecker arbeitet als zusätzlicher AST-Pass zwischen Nameresolver und
-Interpreter und stellt sicher, dass nur typkorrekte Programme weiterverarbeitet
-werden. Er prüft nicht nur Ausdrücke (z.B. Literale, Variablen, arithmetische
-Operationen), sondern auch Statements wie `if` oder `VarDecl`. Für letztere wird
-etwa geprüft, ob der Initialisierungsausdruck zum deklarierten Typ passt. Fehler
-werden sofort gemeldet, sodass der Interpreter keine Laufzeitfehler mehr verarbeiten
-muss.
+Beim Aufruf wertet der Interpreter zuerst den Callee und die Argumente aus. Ein
+`FunVal` wird wie bisher mit Funktions-Environments und Lispy-Statements ausgeführt;
+bei einem `NativeFunVal` ruft er unmittelbar dessen Java-Methode `apply()` auf. Das
+Prelude richtet beide Einträge vor Analyse und Ausführung ein. In der gezeigten
+einfachen Variante haben Builtins keine Defaultparameter. Die deklarierte Signatur
+ist ein Vertrag, den die native Implementierung einhalten muss.
 :::
 
 # Im Interpreter eingebaute Funktionen
@@ -53,7 +40,7 @@ Diese Funktion kann man in Lispy einfach so aufrufen, ohne sie vorher definieren
 müssen.
 :::
 
-\bigksip
+\bigskip
 
 Signatur: `print : int -> void`
 
@@ -80,8 +67,9 @@ Trotzdem muss sie
 -   zur **Laufzeit** eine **ausführbare Implementierung** besitzen
 
     Wir sehen die Aufrufe als `CallExpr(VarExpr("print"), ...)` im AST. Der
-    Interpreter muss den Funktionsnamen auflösen zu einer ausführbaren Funktion, die
-    Parameter binden und den Funktionskörper evaluieren.
+    Interpreter liest anhand der gespeicherten Auflösung den Funktionswert aus dem
+    passenden Environment, baut die Environment auf und ab, bindet die Parameter und
+    evaluiert den Funktionskörper.
 :::
 
 # Modellierung von Builtins
@@ -100,7 +88,7 @@ kurz "Builtins" genannt) brauchen wir:
 
 ``` java
 public record BuiltinFunDef(String name,
-                            Type returnType,
+                            Type type,
                             List<Type> params,
                             NativeFunVal impl) {}
 ```
@@ -194,7 +182,7 @@ nutzerdefinierten Funktionen anhand der Funktionsdefinition, also anhand des in 
 Scopes gebundenen `FunDecl`-AST-Knotens durch.
 
 **Lösung**: Wir müssen für unsere Builtins eigentlich nur einen künstlichen
-AST-Knoten erzeugen und diesen im globalen Scope registieren.
+AST-Knoten erzeugen und diesen im globalen Scope registrieren.
 :::
 
 ``` java
@@ -215,14 +203,19 @@ ebenso.
 
 Für die Liste der Parameter erzeugen wir Dummy-Parameter ohne Namen und ohne
 Initialisierungsausdruck, aber mit dem in der Builtin-Definition vermerkten Typen.
-Der Typechecker interessiert sich nicht für die Parameternamen, deshalb reicht das
-so.
+Der Typechecker interessiert sich bei der Prüfung des `CallExpr` nicht für die
+Parameternamen, deshalb reicht das so aus.
+
+**Wichtig**: In diesem einfachen Prelude haben Builtins keine Defaultparameter!
 
 Eine normale `FunDecl` hat dann noch die Liste der Statements im Funktionskörper,
 verpackt als `BlockStmt` im AST. Unsere eingebaute Funktion hat *keine* Statements,
 sondern nur die Implementierung in der Hostsprache. Entsprechend erzeugen wir
-einfach ein `BlockStmt` mit einer leeren Liste. Weder der Nameresolver noch der
-Typechecker interessiert sich dafür, deshalb reicht das so.
+einfach ein `BlockStmt` mit einer leeren Liste. Da dieses künstliche
+`FunDecl`-Objekt nicht im AST auftaucht und also weder von Nameresolver noch
+Typechecker als `FunDecl` verarbeitet wird, passt das so. Das künstliche
+`FunDecl`-Objekt dient nur als manueller Eintrag im globalen Scope für die
+Verarbeitung der `CallExpr`.
 :::
 
 \bigskip
@@ -232,13 +225,13 @@ Dann brauchen wir nur noch eine Möglichkeit, diesen Dummy-`FunDecl`-Knoten in d
 globalen Scope zu binden. Die builtin-Funktion soll ja überall sichtbar sein, also
 kommt nur der globale Scope in Betracht.
 
-An dieser Stelle kommt uns unser Sidetable zu Nutzen, der u.a. den globalen Scope
+An dieser Stelle kommt uns unser Sidetable zunutze, der u.a. den globalen Scope
 festhält. Hier können wir unsere Builtin-Funktion registrieren, **bevor** wir das
 `SemaInfo`-Objekt an den Nameresolver und Typechecker weiterreichen:
 :::
 
 ``` java
-public SemaInfo bind(SemaInfo sema, BuiltinFunDef builtin) {
+public void bind(SemaInfo sema, BuiltinFunDef builtin) {
     FunDecl decl = builtin.toFuncDecl();
     sema.globalScope.bind(builtin.name(), decl);
 }
@@ -247,6 +240,10 @@ public SemaInfo bind(SemaInfo sema, BuiltinFunDef builtin) {
 ::: notes
 Das ist nur eine Skizze. Wir werden weiter unten das Binden im `SemaInfo`
 verallgemeinern.
+
+Das Binden der Builtins muss **vor** dem Verarbeiten des AST erfolgen. Bei
+Namenskollisionen, etwa einer nutzerdefinierten Funktion `print()` würde es wie
+gewohnt einen Fehler geben.
 :::
 
 # Laufzeit: Wir brauchen ein künstliches Callable
@@ -266,9 +263,10 @@ Der Interpreter muss für eine `CallExpr` ausführen:
     -   Statements im Funktionskörper im Funktionskörper-Scope ausführen
     -   Aufrufer-Scope wieder einsetzen und ggf. ein `return` ausführen
 
-Unser Builtin hat aber keine richtigen Parameter, wir hatten nur die Typen (keine
-Parameternamen). Außerdem haben wir gar keine Statements, sondern eine in der
-Hostsprache geschriebene ausführbare Funktion über `NativeFunVal`!
+Unser Builtin hat aber keine richtigen Lispy-Parameternamen, wir hatten nur die
+Typen (keine Parameternamen). Außerdem haben wir gar keine Statements (keinen
+Lispy-Funktionskörper), sondern eine in der Hostsprache geschriebene ausführbare
+Funktion über `NativeFunVal`!
 
 **Idee**: Wir erzeugen ein künstliches `Callable`, welches aber einen anderen Typ
 hat als die normalen Funktionen: `NativeFunVal` statt `FunVal`. Und wir ändern
@@ -287,7 +285,7 @@ Zur Erinnerung: In `BuiltinFunDef` liegt im Feld `impl` bereits eine ausführbar
 Funktion mit der Signatur `Value apply(List<Value>)`:
 
 ``` java
-public record BuiltinFunDef(String name, Type returnType, List<Type> params, NativeFunVal impl) {}
+public record BuiltinFunDef(String name, Type type, List<Type> params, NativeFunVal impl) {}
 public interface NativeFunVal extends Callable { Value apply(List<Value> args); }
 ```
 
@@ -299,16 +297,21 @@ zurückgeben.
 
 ::: notes
 Dann brauchen wir nur noch eine Möglichkeit, diesen `NativeFunVal`-Wert im globalen
-Environment zu definieren. Da wir den künstlichen `FunDecl`-Knoten im globalen Scope
-eingebunden hatten, hat der Nameresolver für alle Aufrufe die Tiefe hoch zum
-globalen Scope berechnet. Das muss jetzt in unseren Environments entsprechen
-passen - deshalb definieren wir den `NativeFunVal`-Wert direkt im globalen
-Environment. Auch hier können wir das Feld im Sidetable nutzen, **bevor** wir das
+Environment zu definieren.
+
+**Scope und Environment müssen hinsichtlich der Tiefe zusammenpassen.**
+
+Da wir den künstlichen `FunDecl`-Knoten im globalen Scope eingebunden hatten, hat
+der Nameresolver für alle Aufrufe die Tiefe hoch zum globalen Scope berechnet. Das
+muss jetzt in unseren Environments entsprechend abgebildet sein - deshalb definieren
+wir den `NativeFunVal`-Wert direkt im globalen Environment.
+
+Auch hier können wir das Feld im Sidetable nutzen, **bevor** wir das
 `SemaInfo`-Objekt an den Interpreter weiterreichen:
 :::
 
 ``` java
-public SemaInfo define(SemaInfo sema, BuiltinFunDef builtin) {
+public void define(SemaInfo sema, BuiltinFunDef builtin) {
     Callable value = builtin.toCallable();
     sema.globalEnv.define(builtin.name(), value);
 }
@@ -317,6 +320,8 @@ public SemaInfo define(SemaInfo sema, BuiltinFunDef builtin) {
 ::: notes
 Das ist nur eine Skizze. Wir werden weiter unten das Definieren im `SemaInfo`
 verallgemeinern.
+
+Das Definieren der Builtins muss **vor** dem Verarbeiten des AST erfolgen.
 :::
 
 # Interpreter: Anpassen des Funktionsaufrufs
@@ -397,8 +402,9 @@ Funktionsarten.
 
 Das Prelude wird vor der Analyse beziehungsweise vor der Ausführung in die
 jeweiligen Strukturen (globaler Scope, globales Environment) eingetragen. Die
-Einträge stammen aus derselben Definition `BuiltinFunDef`, damit Signatur und
-Implementierung nicht auseinanderlaufen.
+Einträge stammen aus derselben Definition `BuiltinFunDef`. Die Angaben stehen so an
+einer zentralen Stelle; die Implementierung muss den deklarierten Vertrag dennoch
+selbst einhalten.
 :::
 
 ``` java
@@ -448,9 +454,11 @@ public class SemaInfo {
     -\> Name plus `FunVal` wird im Environment definiert.
 -   `CallExpr`: Ein Aufruf wertet die aufrufbare Funktion und die Argumente aus und
     führt die passende Implementierung aus -\> Name wird im Environment gesucht,
-    `FunVal` gefunden, Argumente werden evaluiert, Parameter werden als Namen plus
-    Wert im Kind-Environment definiert, Statements im Funktionskörper werden
-    ausgeführt.
+    Argumente werden evaluiert
+    -   `FunVal` gefunden: Parameter werden als Namen plus Wert im Kind-Environment
+        definiert, Statements im Funktionskörper werden ausgeführt
+    -   `NativeFunVal` gefunden: Aufruf der Methode `appy()` mit den evaluierten
+        Argumentwerten
 
 ## Builtin-Funktionen: Funktionsdeklaration `FunDecl` und Funktionsaufruf `CallExpr`
 
@@ -486,28 +494,28 @@ public class SemaInfo {
     var value = new InterpreterLfun().interpret(ast, sema);
 ```
 
-# Wrap-Up
+# Wrap-up
 
-TODO anpassen
-
--   **Semantische Analyse**: Prüft **Typkonsistenz**, Scopes und Namensauflösung vor
-    der Ausführung
-    -   Typechecker als AST-Pass zwischen Nameresolver und Interpreter
+-   **Repräsentation** über `BuiltinFunDef`
 
 \smallskip
 
--   **Typurteile** $\Gamma \vdash e : \tau$: [Algorithmisch umgesetzt in]{.notes}
-    `check(Expr)` [- berechnet Typ oder wirft Fehler]{.notes}
--   **Truthiness**: Bedingungen müssen nicht `bool` sein; Interpretation zur
-    Laufzeit
+-   **Builtin-Aufruf im AST**: `CallExpr(VarExpr("print"), ...)` - ohne
+    Funktionsdefinition im Quelltext
 
 \smallskip
 
--   **Typregeln** für L-If:
-    -   Arithmetik: Nur `int` erlaubt, Ergebnis `int`
-    -   Vergleiche: Operanden `int`, Ergebnis `bool`
-    -   Gleichheit: Operanden müssen gleichen Typ haben, Ergebnis `bool`
-    -   `if`: Bedingung typisierbar (Truthiness), Zweige werden geprüft
+-   **Statische Analyse**: Künstliche `FunDecl` macht Name und Signatur im globalen
+    Scope bekannt
+-   **Laufzeit**: `NativeFunVal` stellt Java-Implementierung im globalen Environment
+    bereit
+    -   `FunVal` führt Lispy-Code aus
+    -   `NativeFunVal` verarbeitet ausgewertete Argumentwerte direkt
+
+\smallskip
+
+-   **Prelude:** Beide globale Einträge entstehen **vor Analyse und Ausführung** aus
+    derselben `BuiltinFunDef`
 
 ::: readings
 In [@Nystrom2021] kann man in Kapitel 10 "Functions" nachlesen. Auch die
@@ -516,53 +524,49 @@ Scoped Functions" sind sehr hilfreich.
 :::
 
 ::: outcomes
-TODO anpassen
-
--   k2: Ich kann den Unterschied zwischen **Syntaxanalyse** und **semantischer
-    Analyse** erklären und typische Aufgaben der semantischen Analyse (z.B.
-    Typprüfung, Namensauflösung) benennen.
--   k2: Ich kann Typurteile ($\Gamma \vdash e : \tau$) erklären und in eigene Worte
-    fassen, was sie über ein Programm aussagen.
--   k3: Ich kann für einen gegebenen Ausdruck in L-If den **erwarteten Typ**
-    ableiten und prüfen, ob der Ausdruck typkorrekt ist (z.B. `(+ true 1)` als
-    Fehler identifizieren).
--   k3: Ich kann einen einfachen **Typechecker für Ausdrücke** in Java
-    implementieren, der Typregeln anwendet (z.B. `check(AddExpr)` prüft, ob beide
-    Operanden `int` sind).
--   k3: Ich kann erklären, was **Truthiness** bedeutet, und an Beispielen
-    demonstrieren, wie Bedingungen in L-If interpretiert werden (z.B. `(if 0 ...)`).
--   k4: Ich kann für ein gegebenes L-If-Programm `Fehler in der Typprüfung` finden
-    (z.B. falsche Typen in Vergleichen oder arithmetischen Operationen) und
-    korrigieren.
+-   k2: Ich kann erklären, warum ein Builtin sowohl einen Eintrag im globalen Scope
+    als auch einen Wert im globalen Environment benötigt.
+-   k2: Ich kann die Aufgaben von `BuiltinFunDef`, künstlicher `FunDecl` und
+    `NativeFunVal` voneinander abgrenzen.
+-   k3: Ich kann aus Name, Parametertypen und Rückgabetyp einer Builtin-Funktion
+    eine passende künstliche `FunDecl` ableiten.
+-   k3: Ich kann eine Builtin-Funktion im Prelude für semantische Analyse und
+    Ausführung registrieren.
+-   k3: Ich kann für einen gegebenen `CallExpr` beschreiben, ob der Interpreter
+    `FunVal` oder `NativeFunVal` ausführt und welche Argumentwerte übergeben werden.
+-   k4: Ich kann bei einer fehlerhaften Prelude-Einbindung prüfen, ob Signatur,
+    Laufzeitwert und globale Bindungen zusammenpassen.
 :::
 
 ::: challenges
-TODO anpassen
+**Wo fehlt `print()`?**
 
-**Typprüfung für fehlende Expressions und Statements**
+Betrachten Sie die folgenden drei Varianten der oben gezeigten L-Fun-Pipeline:
 
-Wir haben im Skript die Typprüfung nur für ausgewählte Expressions und Statements
-gesehen.
+1.  `print()` wird nur im globalen Scope gebunden.
+2.  `print()` wird nur im globalen Environment definiert.
+3.  `print()` wird in beiden Strukturen eingetragen.
 
-Skizzieren Sie die fehlenden Prüfungen für `SubExpr`, `MulExpr`, `DivExpr`,
-`BoolLiteral`, `LessThanExpr`, `GreaterThanExpr`, `EqualsExpr`, `NotEqualsExpr`
-(alles `Expr`) sowie `VarDecl`, `AssignStmt` (nur Mini-C++), `TimesStmt`,
-`WhileStmt` (nur Mini-C++) (alles `Stmt`).
+Notieren Sie für `(print 42)`, welche Variante funktioniert und an welcher Stelle
+die anderen scheitern: Namensauflösung, Typprüfung oder Ausführung.
 
-**Truthiness in Bedingungen**
+**Ein zweites Builtin entwerfen**
 
-Diskutieren Sie in Kleingruppen, wie Bedingungen in L-If interpretiert werden
-sollen. Soll der Typechecker strikt `bool` verlangen oder "Truthiness" wie in C
-zulassen?
+Skizzieren Sie eine `BuiltinFunDef` `SQUARE` mit der Signatur `square : int -> int`,
+die das Quadrat ihres Arguments zurückgibt.
 
-Fragen zur Diskussion:
+Stellen Sie die beiden Einträge, die `preloadFun(SQUARE)` erzeugt, dar. Was sollte
+der Typechecker bei `(square 3)` und `(square (print 3))` feststellen?
 
--   Welche Vor- und Nachteile hat die strikt boolesche Bedingung?
--   Wie würde sich die Implementierung des Interpreters ändern, wenn der Typechecker
-    nur `bool` zulassen würde?
--   Geben Sie Beispiele für Sprachen, die Truthiness nutzen (z.B. Python,
-    JavaScript) und solche, die strikt boolesche Bedingungen verlangen (z.B. Java).
+**Doppelte Bedeutung von print()**
 
-Ziel: Reflexion über Sprachdesign-Entscheidungen und deren Auswirkungen auf
-Implementierung und User.
+Betrachten Sie das folgende Lispy-L-Fun-Programm:
+
+``` clojure
+(defn print ((x:int)) : int
+  (return x))
+(print 42)
+```
+
+Was passiert bei der Verarbeitung in unserer L-Fun-Pipeline und warum und wann?
 :::
