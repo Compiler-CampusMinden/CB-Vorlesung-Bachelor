@@ -38,191 +38,300 @@ werden sofort gemeldet, sodass der Interpreter keine Laufzeitfehler mehr verarbe
 muss.
 :::
 
-# Eingebaute Funktionen
+# Im Interpreter eingebaute Funktionen
 
-TODO anpassen: Beispiel zu `print`: `(print 42)`, Signatur `print : int -> void`
+::: notes
+Wir haben bereits eine im Interpreter eingebaute Funktion gesehen:
+:::
 
-PROBLEM: Die Definition einer eingebauten Funktion steht **nicht im Quelltext** (und damit nicht im
-AST). Der Aufruf erscheint als `CallExpr(VarExpr("print"), ...)` im AST.
+```clojure
+(print 42)
+```
 
+::: notes
+Diese Funktion kann man in Lispy einfach so aufrufen, ohne sie vorher definieren
+zu müssen.
+:::
+
+\bigksip
+
+Signatur:  `print : int -> void`
+
+\bigskip
+\bigskip
+\pause
+
+**PROBLEM**:
+
+- Die **Definition** einer eingebauten Funktion steht **nicht im Quelltext** (und damit **nicht** im  AST).
+- Der Aufruf erscheint als `CallExpr(VarExpr("print"), ...)` im AST.
+
+::: notes
 Trotzdem muss sie
 
--   bei der statischen Analyse einen Namen und eine Signatur haben: Call -> Auflösen des Namens, Prüfen der Typen
--   zur Laufzeit eine ausführbare Implementierung besitzen: Call -> Binden der Parameter, Ausführen des Körpers
+-   bei der **statischen Analyse** einen **Namen** und eine **Signatur** haben
+
+    Wir sehen die Aufrufe als `CallExpr(VarExpr("print"), ...)` im AST. Der Nameresolver muss den Funktionsnamen auflösen (ist er sichtbar?), der Typechecker muss den Funktionstyp prüfen (passen die Parameter, passt der Rückgabetyp im Aufrufkontext?)
+
+-   zur **Laufzeit** eine **ausführbare Implementierung** besitzen
+
+    Wir sehen die Aufrufe als `CallExpr(VarExpr("print"), ...)` im AST. Der Interpreter muss den Funktionsnamen auflösen zu einer ausführbaren Funktion, die Parameter binden und den Funktionskörper evaluieren.
+:::
 
 
-# Zwei Zeitpunkte, zwei Repräsentationen
+# Modellierung von Builtins
 
--   Statische Analyse: künstlicher AST-Knoten `print : Int -> Void`
--   Laufzeit: ein nativer Funktionswert, der einen Integer ausgibt
+::: notes
+Für eingebaute Funktionen (auch "native Funktionen" oder "builtin Funktionen" oder kurz "Builtins" genannt) brauchen wir:
+:::
 
-Die Prelude stellt beide Repräsentationen bereit.
+- Name
+- Liste mit Parametertypen
+- Rückgabetyp
+- Implementierung in Hostsprache (Lambda, Methodenreferenz, ...)
 
-| Phase | Benötigte Information | Repräsentation |
-|------------------------------|------------------------|-------------------------------|
-| Namensauflösung und Typprüfung | Name und Signatur | Eintrag im globalen Scope |
-| Ausführung | Name und Implementierung | Eintrag im globalen Environment |
+\bigskip
 
-Die Prelude wird vor der Analyse beziehungsweise vor der Ausführung in die
-jeweiligen Strukturen (globaler Scope, globales Environment) eingetragen. Die
-Einträge stammen aus derselben Definition, damit Signatur und Implementierung nicht
-auseinanderlaufen.
+```java
+public record BuiltinFunDef(String name,
+                            Type returnType,
+                            List<Type> params,
+                            NativeFunVal impl) {}
+```
 
-# Einbindung in die Pipeline: Funktionsdeklaration und Funktionsaufruf
+\smallskip
 
-Funktionsdeklaration `FunDecl` und Funktionsaufruf `CallExpr`
-
--   Vor der Namensauflösung wird die Signatur im globalen Scope eingetragen.
--   Vor der Ausführung wird der native Funktionswert im globalen Environment
-    eingetragen.
--   Ein Aufruf wird anschließend wie ein normaler Funktionsaufruf geprüft.
--   Zur Laufzeit unterscheidet der Interpreter zwischen benutzerdefinierten und
-    nativen Funktionswerten.
-
-Semantische Analyse:
-
--   `FunDecl`: Name plus AST-Knoten wird im Scope gebunden; Namen und Typen werden
-    geprüft: Die Signatur wird geprüft, die Parameter werden für den Funktionskörper
-    gebunden und der Funktionskörper wird analysiert.
--   `CallExpr`: Der Resolver löst den Namen auf: `FunDecl`-AST-Knoten gefunden. Der
-    Typechecker prüft den Typ des Aufrufausdrucks sowie Anzahl und Typen der
-    Argumente.
-
-Runtime:
-
--   `FunDecl`: Eine Funktionsdeklaration erzeugt einen Funktionswert im Environment
-    -\> Name plus `FunVal` wird im Environment definiert
--   `CallExpr`: Ein Aufruf wertet die aufrufbare Funktion und die Argumente aus und
-    führt die passende Implementierung aus -\> Name wird im Environment gesucht,
-    `FunVal` gefunden, Argumente werden evaluiert, Parameter werden als Namen plus
-    Wert im Kind-Environment definiert, Statements im Funktionskörper werden
-    ausgeführt
-
-# Problem: Wir haben für Builtin-Funktionen keinen `FunDecl`-Knoten im AST!
-
--   Sema:
-    -   Wir haben keinen `FunDecl`-Knoten im AST! =\> künstlichen AST-Knoten
-        `FunDecl` erzeugen und im globalen Scope vorbelegen
-    -   `CallExpr` funktioniert dann normal ohne extra Anpassungen (Nameresolver,
-        Typechecker)
--   Runtime:
-    -   Wir haben keinen `FunDecl`-Knoten im AST! Wir haben auch keine Liste mit
-        Statements im Body und kein Closure-Environment wie in `FunVal`! =\>
-        künstliches Value `NativeFunVal` mit Lambda-Ausdruck (für die eingebaute
-        Funktion) erzeugen und im globalen Environment vorbelegen
-    -   `CallExpr` funktioniert dann fast normal mit minimalen Anpassungen
-        (Interpreter)
-
-Lösung:
-
--   Repräsentation der relevanten Eigenschaften für Builtins über `BuiltinFunDef`
--   Die Prelude macht print für die statische Analyse bekannt (künstliches
-    `FunDecl`)
--   Die Prelude stellt zur Laufzeit einen passenden aufrufbaren Wert bereit
-    (`NativeFunVal`)
-
-Die beiden Einträge sind also **Projektionen derselben eingebauten
-Funktionsdefinition** auf zwei Phasen.
-
-# Repräsentation im Interpreter
-
-``` java
-public interface Callable extends Value {}
-
-public record FunVal(List<VarDecl> params, BlockStmt body, Env closureEnv) implements Callable {}
-
+```java
 public interface NativeFunVal extends Callable {
-  Value apply(List<Value> args);
+    Value apply(List<Value> args);
 }
 ```
 
-# Repräsentation eingebauter Funktionen: `BuiltinFunDef`
+::: notes
+::: tip
+## Exkurs für Interessierte
 
-``` java
-public record BuiltinFunDef(String name, Type type, List<Type> params, NativeFunVal impl) {
+### Funktionales Interface
 
-  public FunDecl toFuncDecl() {
+Das `NativeFunVal` ist ein **funktionales Interface**. Wir können also beispielsweise einen passenden Lambda-Ausdruck oder eine geeignete Methodenreferenz einsetzen an den Stellen, wo wir ein `NativeFunVal` erwarten.
+
+Beispiel:
+
+```java
+// Definition des Lambda-Ausdrucks
+NativeFunVal foo = (List<Value> argsList) -> {
+                        argsList.forEach(IO::println);
+                        return UNIT; // Rückgabewert, da apply() Value zurückgeben muss
+                    };
+
+// Erstellen einer Liste von Value-Objekten
+List<Value> v = List.of(new IntVal(1), new IntVal(2), new IntVal(3));
+
+// Aufruf der apply-Methode
+Value result = foo.apply(v);
+IO.println("Result: " + result);
+```
+
+### Eigenes Interface oder JDK-Interface?
+
+Das `NativeFunVal` braucht eigentlich nicht unbedingt ein eigenes Interface. Wir könnten auch einfach
+das bereits in Java vorhandene `Function<T, R>: R apply(T t)` einsetzen.
+
+Durch unser selbst definiertes Interface können wir diesen Typ zu einem `Callable`, also einem `Value`, machen und die Integration in den Interpreter wird lesbarer.
+
+Letztlich ist das eine Designentscheidung, die hier zugunsten des selbstdefinierten Typs gefallen ist.
+:::
+:::
+
+# Beispiel: Implementierung der 'print()'-Funktion
+
+::: notes
+Damit kann man die obige `print()`-Funktion so darstellen:
+:::
+
+```java
+public static BuiltinFunDef PRINT =
+    new BuiltinFunDef(
+        "print",
+        BuiltinType.VOID,
+        List.of(BuiltinType.INT),
+        args -> {
+            int x = asInt(args.getFirst());
+            IO.println(x);
+            return UNIT;
+        });
+```
+
+# Semantische Analyse: Wir brauchen einen künstlichen AST-Knoten
+
+::: notes
+Für die Builtins finden wir nur die Funktionsaufrufe im AST.
+
+Der Nameresolver muss für die `CallExpr` prüfen, ob der Callee (hier unsere eingebaute Funktion) in diesem Scope sichtbar ist.
+
+Der Typechecker muss für die `CallExpr` prüfen:
+
+- hat der Callee einen Funktionstyp
+- haben die Argumentausdrücke die passenden Typen
+- passt der deklarierte Rückgabetyp zum Aufrufkontext - welcher Typ wird an der Aufrufstelle erwartet
+
+Sowohl Nameresolver als auch Typechecker führen diese Prüfungen bei den nutzerdefinierten Funktionen anhand der Funktionsdefinition, also anhand des in den Scopes gebundenen `FunDecl`-AST-Knotens durch.
+
+**Lösung**: Wir müssen für unsere Builtins eigentlich nur einen künstlichen AST-Knoten erzeugen und diesen im globalen Scope registieren.
+:::
+
+```java
+// in BuiltinFunDef:
+public FunDecl toFuncDecl() {
     List<VarDecl> p = params.stream().map(t -> new VarDecl("", t)).toList();
     BlockStmt b = new BlockStmt(List.of());
     return new FunDecl(name, type, p, b);
-  }
+}
+```
 
-  public Callable toCallable() {
+::: notes
+Für die Prüfungen in Nameresolver und Typechecker brauchen wir den Namen der Funktion, den Rückgabetyp und die
+Liste der Parameter als `List<VarDecl>`.
+
+Den Namen können wir direkt aus unserer Definition übernehmen. Den Rückgabetyp ebenso.
+
+Für die Liste der Parameter
+erzeugen wir Dummy-Parameter ohne Namen und ohne Initialisierungsausdruck, aber mit dem in der Builtin-Definition vermerkten
+Typen. Der Typechecker interessiert sich nicht für die Parameternamen, deshalb reicht das so.
+
+Eine normale `FunDecl` hat dann noch die Liste der Statements im Funktionskörper, verpackt als `BlockStmt` im AST. Unsere eingebaute
+Funktion hat *keine* Statements, sondern nur die Implementierung in der Hostsprache. Entsprechend erzeugen wir einfach ein `BlockStmt`
+mit einer leeren Liste. Weder der Nameresolver noch der Typechecker interessiert sich dafür, deshalb reicht das so.
+:::
+
+\bigskip
+
+::: notes
+Dann brauchen wir nur noch eine Möglichkeit, diesen Dummy-`FunDecl`-Knoten in den globalen Scope zu binden. Die builtin-Funktion soll
+ja überall sichtbar sein, also kommt nur der globale Scope in Betracht.
+
+An dieser Stelle
+kommt uns unser Sidetable zu Nutzen, der u.a. den globalen Scope festhält. Hier können wir unsere Builtin-Funktion registrieren,
+**bevor** wir das `SemaInfo`-Objekt an den Nameresolver und Typechecker weiterreichen:
+:::
+
+```java
+public SemaInfo bind(SemaInfo sema, BuiltinFunDef builtin) {
+    FunDecl decl = builtin.toFuncDecl();
+    sema.globalScope.bind(builtin.name(), decl);
+}
+```
+
+::: notes
+Das ist nur eine Skizze. Wir werden weiter unten das Binden im `SemaInfo` verallgemeinern.
+:::
+
+
+# Laufzeit: Wir brauchen ein künstliches Callable
+
+::: notes
+Für die Builtins finden wir nur die Funktionsaufrufe im AST.
+
+Der Interpreter muss für eine `CallExpr` ausführen:
+
+- Callee aus dem richtigen Environment holen -> damit haben wir ein `Callable` (bisher entweder `FunVal` oder gerade neu `NativeFunVal`)
+- Argumentausdrücke im Aufrufkontext auswerten -> Liste der Argumentwerte
+- Bei benutzerdefinierten Funktionen:
+  - Parameter-Scope als Kind des Closure-Scopes anlegen
+  - Parameter binden
+  - Funktionskörper-Scope als Kind des Parameter-Scopes anlegen
+  - Statements im Funktionskörper im Funktionskörper-Scope ausführen
+  - Aufrufer-Scope wieder einsetzen und ggf. ein `return` ausführen
+
+Unser Builtin hat aber keine richtigen Parameter, wir hatten nur die Typen (keine Parameternamen). Außerdem haben wir gar keine Statements, sondern eine in der Hostsprache geschriebene ausführbare Funktion über `NativeFunVal`!
+
+**Idee**: Wir erzeugen ein künstliches `Callable`, welches aber einen anderen Typ hat als die normalen Funktionen: `NativeFunVal` statt `FunVal`. Und wir ändern unseren Aufrufmodus ein wenig, abhängig vom konkreten Typ des `Callable`.
+:::
+
+
+```java
+// in BuiltinFunDef:
+public Callable toCallable() {
     return impl();
-  }
 }
 ```
 
-# Vordefinieren der builtin Funktion in Scope/Environment: `Prelude`
+::: notes
+Zur Erinnerung: In `BuiltinFunDef` liegt im Feld `impl` bereits eine ausführbare Funktion mit der Signatur `Value apply(List<Value>)`:
 
-``` java
-public record Prelude(List<BuiltinFunDef> functions) {
+```java
+public record BuiltinFunDef(String name, Type returnType, List<Type> params, NativeFunVal impl) {}
+public interface NativeFunVal extends Callable { Value apply(List<Value> args); }
+```
 
-  public SemaInfo bind(SemaInfo sema) {
-    for (BuiltinFunDef function : functions) {
-      FunDecl decl = function.toFuncDecl();
-      Callable value = function.toCallable();
+Die Arbeit ist hier also einfach - wir müssen einfach nur das Feld `impl` zurückgeben.
+:::
 
-      sema.globalScope.bind(function.name(), decl);
-      sema.globalEnv.define(function.name(), value);
-    }
+\bigskip
 
-    return sema;
-  }
+::: notes
+Dann brauchen wir nur noch eine Möglichkeit, diesen `NativeFunVal`-Wert im globalen Environment zu definieren. Da wir den künstlichen `FunDecl`-Knoten im globalen Scope eingebunden hatten, hat der Nameresolver für alle Aufrufe die Tiefe hoch zum globalen Scope berechnet. Das muss jetzt in unseren Environments entsprechen passen - deshalb definieren wir den `NativeFunVal`-Wert direkt im globalen Environment. Auch hier können wir das Feld im Sidetable nutzen, **bevor** wir das `SemaInfo`-Objekt an den Interpreter weiterreichen:
+:::
+
+```java
+public SemaInfo define(SemaInfo sema, BuiltinFunDef builtin) {
+    Callable value = builtin.toCallable();
+    sema.globalEnv.define(builtin.name(), value);
 }
 ```
 
-# Beispiel für `print`
+::: notes
+Das ist nur eine Skizze. Wir werden weiter unten das Definieren im `SemaInfo` verallgemeinern.
+:::
 
-``` java
-public class Builtins {
 
-    public static BuiltinFunDef PRINT =
-        new BuiltinFunDef(
-            "print",
-            BuiltinType.VOID,
-            List.of(BuiltinType.INT),
-            args -> {
-                int x = asInt(args.getFirst());
-                IO.println(x);
-                return UNIT;
-            });
-}
+# Interpreter: Anpassen des Funktionsaufrufs
 
-Prelude prelude = Prelude.of(Builtins.PRINT);
-SemaInfo sema = new SemaInfo().preload(prelude);
-```
+::: notes
+Wir haben jetzt zwei verschiedene `Callable`: `FunVal` und `NativeFunVal`, d.h. der Callee kann aktuell zu einem der beiden Typen auflösen. Für `FunVal` haben wir bereits eine Behandlung in `apply()` definiert, für `NativeFunVal` müssen wir das noch ergänzen:
+:::
 
-# Interpreter: Unterscheiden zwischen benutzerdefiniert und builtin Funktion
+```java
+// InterpreterLfun, in Value eval(Expr expr):
+    case CallExpr(Expr callee, List<Expr> args) -> {
+        Value fn = eval(callee);
 
-``` java
-      case CallExpr(var callee, var args) -> {
-        var fn = eval(callee);
-
-        // call-by-value semantics
-        List<Value> as = args.stream().map(this::eval).map(this::copyValue).toList();
+        List<Value> as = args.stream().map(this::eval).toList();
 
         yield switch (fn) {
-          case FunVal f -> apply(f, as);
-          case NativeFunVal nf -> nf.apply(as);
-          default -> throw error("(internal error) expected function, found " + fn);
+            case FunVal f -> apply(f, as);
+            case NativeFunVal nf -> nf.apply(as); // NEU
+            default -> throw new RuntimeException("function expected");
         };
-      }
+    }
 ```
+
+\bigskip
+
+::: notes
+Den Fall `case NativeFunVal nf -> nf.apply(as);` hatten wir bereits in [L-Fun: Benutzerdefinierte Funktionen](02-functions.md) gesehen, aber erstmal ignoriert. Jetzt nutzen wir diesen Zweig.
+
+Das `NativeFunVal nf` hat ja die Signatur `Value apply(List<Value>)`. Wir rufen hier also einfach nur die in `nf` gespeicherte
+Implementierung über `apply()` auf und übergeben die Liste der bereits ausgewerteten Argumente.
+
+Da die Implementierung in der Hostsprache erfolgt (Lambda-Ausdruck, Methodenreferenz, ...) und direkt auf den übergebenen
+Werten in der Java-VM läuft, brauchen wir im Interpreter keine Environments auf- und abbauen und Parameter binden und Statements (wir haben gar keine) ausführen ...
 
 ::: tip
 ## Designentscheidung
 
-TODO: Hinweis: Im [@Nystrom2021] wird das leicht anders gemacht: Dort wird ein
-gemeinsames Interface definiert, und der Interpreter macht selbst keine aktive
+Im [@Nystrom2021] wird das etwas anders gemacht: Dort wird ein
+gemeinsames Interface für benutzerdefinierte Funktionen und Builtins mit einer `apply()`-Methode
+definiert. Der Interpreter macht selbst keine aktive
 Fallunterscheidung. Diese passiert in den implementierenden Klassen für das
-`FunVal`. Allerdings müssen diese dann auch die Environments aufbauen und die
-Parameter binden - d.h. hier muss der Interpreter als Argument mitgegeben werden und
-Kernfunktionalität des Interpreters (Felder: aktuelles Environment `env`, Methoden
-`exec()`, `eval()`, ...) müssen von außen sichtbar sein. Das ist aus SWE-Sicht
-irgendwie nicht so toll. Deshalb hier der Weg andersherum: Der Interpreter
-unterscheidet, ob benutzerdefinierte Funktion oder Builtin.
+`FunVal`. Allerdings müssen diese dann auch die Environments auf- und abbauen und die
+Parameter binden - d.h. hier muss der **Interpreter als Argument** mitgegeben werden und
+**Kernfunktionalität des Interpreters** (Felder: aktuelles Environment `env`, Methoden
+`exec()`, `eval()`, ...) müssen **von außen sichtbar** sein. Das erscheint aus SWE-Sicht
+irgendwie nicht besonders attraktiv.
 
+Deshalb hier der Weg andersherum: Der Interpreter
+unterscheidet, ob benutzerdefinierte Funktion oder Builtin.
 Benutzerdefinierte Funktionen werden vom Interpreter ausgeführt. Native Funktionen
 führen ihre Implementierung selbst aus.
 
@@ -230,6 +339,117 @@ So muss der Interpreter nicht als Argument an jede native Funktion weitergereich
 werden. Dafür unterscheidet der Interpreter beim Aufruf explizit die beiden
 Funktionsarten.
 :::
+
+:::
+
+
+
+# Zwei Zeitpunkte, zwei Repräsentationen
+
+-   Statische Analyse: künstlicher AST-Knoten `print : int -> void`
+-   Laufzeit: ein nativer Funktionswert, der einen Integer ausgibt
+
+::: notes
+Über ein "Prelude" stellen wir beide Repräsentationen bereit.
+
+| Phase                     | Benötigte Information    | Repräsentation | Eintrag              |
+|---------------------------|--------------------------|----------------|----------------------|
+| Nameresolver, Typechecker | Name und Signatur        | `FunDecl`      | globaler Scope       |
+| Interpreter               | Name und Implementierung | `NativeFunVal` | globales Environment |
+
+Das Prelude wird vor der Analyse beziehungsweise vor der Ausführung in die
+jeweiligen Strukturen (globaler Scope, globales Environment) eingetragen. Die
+Einträge stammen aus derselben Definition `BuiltinFunDef`, damit Signatur und Implementierung nicht
+auseinanderlaufen.
+:::
+
+```java
+public class SemaInfo {
+    // === Side Table ===
+    public Map<Stmt, Scope> symbols = new IdentityHashMap<>();
+    public Map<Expr, Resolution> decls = new IdentityHashMap<>();
+
+    public Map<Expr, Type> types = new IdentityHashMap<>();
+
+    public Scope globalScope = new Scope();
+    public Env globalEnv = new Env();
+
+    // === Prelude ===
+    public SemaInfo preloadFun(BuiltinFunDef... functions) {
+        for (BuiltinFunDef function : functions) {
+            FunDecl decl = function.toFuncDecl();
+            Callable value = function.toCallable();
+
+            globalScope.bind(function.name(), decl);
+            globalEnv.define(function.name(), value);
+        }
+        return this;
+    }
+}
+```
+
+
+# Einbindung in die Pipeline: Funktionsdeklaration und Funktionsaufruf
+
+::: notes
+
+## Semantische Analyse:
+
+-   `FunDecl`:
+    - Name plus AST-Knoten wird im Scope gebunden;
+    - Namen und Typen werden
+    geprüft: Die Signatur wird geprüft, die Parameter werden für den Funktionskörper
+    gebunden und der Funktionskörper wird analysiert.
+-   `CallExpr`:
+    - Der Nameresolver löst den Namen auf: `FunDecl`-AST-Knoten gefunden plus Tiefeninformation.
+    - Der
+    Typechecker prüft den Typ des Aufrufausdrucks sowie Anzahl und Typen der
+    Argumente.
+
+## Runtime:
+
+-   `FunDecl`: Eine Funktionsdeklaration erzeugt einen Funktionswert im Environment
+    -\> Name plus `FunVal` wird im Environment definiert.
+-   `CallExpr`: Ein Aufruf wertet die aufrufbare Funktion und die Argumente aus und
+    führt die passende Implementierung aus -\> Name wird im Environment gesucht,
+    `FunVal` gefunden, Argumente werden evaluiert, Parameter werden als Namen plus
+    Wert im Kind-Environment definiert, Statements im Funktionskörper werden
+    ausgeführt.
+
+## Builtin-Funktionen: Funktionsdeklaration `FunDecl` und Funktionsaufruf `CallExpr`
+
+- Semantische Analyse:
+  -   Vor der Namensauflösung wird die Signatur als künstliches `FunDecl` im globalen Scope eingetragen.
+  -   Ein Funktionsaufruf wird anschließend wie ein normaler Funktionsaufruf geprüft.
+- Runtime:
+  -   Vor der Ausführung wird der native Funktionswert als `NativeFunVal` im globalen Environment
+    eingetragen.
+  -   Zur Laufzeit unterscheidet der Interpreter zwischen benutzerdefinierten und
+    nativen Funktionswerten.
+
+:::
+
+```java
+    var input = CharStreams.fromString(source);
+    var lexer = new LispyLexer(input);
+    var tokens = new CommonTokenStream(lexer);
+    var parser = new LispyParser(tokens);
+    var tree = parser.lfun();
+
+    var astBuilder = new LispyAstBuilderLfun();
+    var ast = astBuilder.visitLfun(tree);
+
+    SemaInfo sema = new SemaInfo().preloadFun(PRINT);
+
+    new NameResolverLfun().resolve(ast, sema);
+    new TypeCheckerLfun().check(ast, sema);
+
+    var value = new InterpreterLfun().interpret(ast, sema);
+```
+
+
+
+
 
 # Wrap-Up
 

@@ -218,7 +218,7 @@ eigentliche Interpretation der Funktion.
             yield switch (fn) {
                 case FunVal f -> apply(f, as);
                 case NativeFunVal nf -> nf.apply(as);
-                default -> throw new RuntimeException("expected function");
+                default -> throw new RuntimeException("function expected");
             };
         }
 
