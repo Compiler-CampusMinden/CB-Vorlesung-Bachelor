@@ -3,9 +3,6 @@ author: Carsten Gips (HSBI)
 title: "L-Fun: Eingebaute Funktionen (builtins)"
 ---
 
-TBD
-
-<!--
 ::: tldr
 TODO anpassen
 
@@ -43,13 +40,16 @@ muss.
 
 # Eingebaute Funktionen
 
-TODO anpassen: Beispiel zu `print`: `(print 42)`, Signatur `print : Int -> Void`
+TODO anpassen: Beispiel zu `print`: `(print 42)`, Signatur `print : int -> void`
 
-PROBLEM: Eine eingebaute Funktion steht **nicht im Quelltext** (und damit nicht im
-AST). Trotzdem muss sie
+PROBLEM: Die Definition einer eingebauten Funktion steht **nicht im Quelltext** (und damit nicht im
+AST). Der Aufruf erscheint als `CallExpr(VarExpr("print"), ...)` im AST.
 
--   bei der statischen Analyse einen Namen und eine Signatur haben und
--   zur Laufzeit eine ausführbare Implementierung besitzen.
+Trotzdem muss sie
+
+-   bei der statischen Analyse einen Namen und eine Signatur haben: Call -> Auflösen des Namens, Prüfen der Typen
+-   zur Laufzeit eine ausführbare Implementierung besitzen: Call -> Binden der Parameter, Ausführen des Körpers
+
 
 # Zwei Zeitpunkte, zwei Repräsentationen
 
@@ -320,4 +320,4 @@ Fragen zur Diskussion:
 Ziel: Reflexion über Sprachdesign-Entscheidungen und deren Auswirkungen auf
 Implementierung und User.
 :::
--->
+
