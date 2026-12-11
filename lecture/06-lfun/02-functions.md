@@ -178,6 +178,8 @@ neue `FunVal` tragen wir unter dem Funktionsnamen im aktuellen Environment ein.
         case FunDecl(String name, Type type, List<VarDecl> params, BlockStmt body) ->
             env.define(name, new FunVal(params, body, env));
 
+        // ...
+
         default -> super.exec(stmt);
     }
 }
@@ -210,7 +212,7 @@ eigentliche Interpretation der Funktion.
 @Override protected Value eval(Expr expr) {
     return switch (expr) {
         case CallExpr(Expr callee, List<Expr> args) -> {
-            var fn = eval(callee);
+            Value fn = eval(callee);
             List<Value> as = args.stream().map(this::eval).toList();
 
             yield switch (fn) {
@@ -278,7 +280,7 @@ protected Value apply(FunVal fn, List<Value> args) {
                         .map(VarDecl::init).map(Optional::orElseThrow).map(this::eval)
                      ).toList();
 
-    // bind args to params in current env
+    // bind args to params in current env (parameter scope)
     List<String> names = fn.params().stream().map(VarDecl::name).toList();
     for (int i = 0; i < names.size(); i++)  env.define(names.get(i), as.get(i));
 
@@ -343,7 +345,8 @@ verpacken darin den berechneten Rückgabewert:
 ``` java
 @Override protected void exec(Stmt stmt) {
     switch (stmt) {
-        case ReturnStmt(var e) -> throw new ReturnSignal(eval(e));
+        case ReturnStmt(Expr e) -> throw new ReturnSignal(eval(e));
+        // ...
         default -> super.exec(stmt);
     }
 }
@@ -362,7 +365,6 @@ protected Value apply(FunVal fn, List<Value> args) {
     try { exec(fn.body()); }
     catch (ReturnSignal ret) { return ret.value(); }
     finally { env = previous; }
-
     return UNIT;
 }
 ```
@@ -393,7 +395,7 @@ Aufräumen der Environments nicht und macht nur den Code unübersichtlich.
 :::
 ::::
 
-# Spiegeln im Nameresolver
+# Spiegeln der Scope-Kette im Nameresolver
 
 ::: notes
 Im Nameresolver berechnen wir für Namen bei der Auflösung die Tiefe in der
@@ -422,7 +424,7 @@ passt, muss man hier das Vorgehen mit den Scopes spiegeln!
 }
 ```
 
-# Nameresolver: Umgang mit Return
+# Nameresolver: Prüfen von Return nur in Funktionen
 
 ::: notes
 Der Nameresolver stellt zusätzlich sicher, dass `return` nicht außerhalb von
@@ -441,9 +443,11 @@ pusht man dieses Statement auf den Stack und holt es anschließend wieder herunt
 
 ``` java
     // in resolve(Stmt stmt), case FunDecl:
-    funStack.push(stmt); // for ReturnStmt
+    // ...
+    funStack.push(stmt); // NEW: for ReturnStmt
     resolve(body); // produces second scope for body
-    funStack.pop();
+    funStack.pop(); // NEW: for ReturnStmt
+    // ...
 ```
 
 \smallskip
@@ -483,6 +487,13 @@ Für den `NameResolverLfun` könnte das so aussehen:
 ```
 
 ``` java
+    case FunDecl(var name, var type, var params, var body) -> {
+        // scope.bind(name, stmt) already done via hoistFunctions()
+        // ... (rest of case FunDecl remains as is)
+    }
+```
+
+``` java
     case BlockStmt(var s) -> {
         beginScope();
         hoistFunctions(s, scope); // pseudo forward declarations
@@ -491,9 +502,15 @@ Für den `NameResolverLfun` könnte das so aussehen:
     }
 ```
 
+::: slides
+# Hoisting von Funktionen (cnt.)
+:::
+
 ``` java
 protected void hoistFunctions(List<Stmt> stmts, Scope scope) {
-    for (Stmt s : stmts) if (s instanceof FunDecl f) scope.bind(f.name(), s);
+    for (Stmt s : stmts)
+        if (s instanceof FunDecl f)
+            scope.bind(f.name(), s);
 }
 ```
 
@@ -571,7 +588,6 @@ Interessanter ist die Prüfung einer `CallExpr`:
         Type calleeType = check(callee);
         if (!(calleeType instanceof FunType(var params, var ft)))
             throw new RuntimeException("call: function expected,");
-
         if (callee instanceof VarExpr v && sema.decls.get(v).decl() instanceof FunDecl f)
             checkArgsWithDefaults(args, f.params()); // use default params if needed
         else checkFullArguments(args, params); // no default params in closures
