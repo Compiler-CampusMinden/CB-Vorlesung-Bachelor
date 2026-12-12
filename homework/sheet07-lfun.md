@@ -194,3 +194,71 @@ Funktion **als Argument** an eine andere Funktion übergeben wird.
 (bar foo 2)
 ```
 -->
+
+# A7.5: Vertiefung: Eine REPL für den Interpreter bauen (\*\*\*)
+
+Eine REPL (Read-Eval-Print-Loop) ist ein Interpreter, der einen Prompt ausgibt, eine
+Eingabe einliest, diese parst, prüft und interpretiert, anschließend das Ergebnis
+ausgibt und danach wieder einen Prompt ausgibt.
+
+Schreiben Sie nun für Ihren C-Fun-Interpreter eine einfache REPL.
+
+::: details
+Sie können einen Prompt ausgeben und die Eingabe als String einlesen mit
+`String line = IO.readln("> ");`. Diesen String sollten Sie um etwaige Leerzeichen
+am Anfang und Ende bereinigen (Methoden in der Klasse `String`). Dann können Sie
+diese Eingabe in Ihre C-Fun-Pipeline stecken
+(Lexer/Parser/AST/Nameresolver/Typechecker/Interpreter) und das Ergebnis mit
+`IO.println()` wieder ausgeben.
+
+Da der Interpreter ein `Value` liefert, bietet es sich an, eine Art Pretty-Printing
+für `Value` zu definieren. Dies kann beispielsweise eine Hilfsmethode an geeigneter
+Stelle sein:
+
+``` java
+private static String pretty(Value v) {
+    return switch (v) {
+        case IntVal(var val) -> String.valueOf(val);
+        case BoolVal(var val) -> String.valueOf(val);
+        case UnitVal _ -> "void";
+        // ...
+        default -> v.toString();
+    };
+}
+```
+
+Wenn Sie eng dem Code im Skript gefolgt sind, wirft Ihre Pipeline bei Problemen
+sofort eine Exception. Damit die REPL dabei nicht beendet wird, sollten Sie um den
+Aufruf der Pipeline ein `try`/`catch` legen und bei Fehlern diese ausgeben und dann
+einfach weiter in der Schleife auf die nächste Eingabe warten.
+
+Sorgen Sie dafür, dass Ihr Sidetable-Objekt zu Beginn einmal mit dem Prelude
+initialisiert wird. Danach landen alle ohne Fehler verarbeiteten Eingaben in den
+passenden Scopes und Environments. Überlegen Sie, was nach einem Fehler mit bereits
+vorgenommenen Änderungen am globalen Zustand geschieht/geschehen soll. Letztlich
+"sitzen" Sie am Prompt immer im globalen Scope, das sollte für Mini-C++ gut passen
+(nur im globalen Scope werden in Mini-C++/C-Fun Funktionen definiert).
+
+Eine interessante Stelle ist: Wie erkennen Sie, dass eine Eingabe vollständig ist?
+Insbesondere bei mehrzeiligen Eingaben (Kontrollfluss, Funktionsdefinitionen) kommt
+`IO.readln()` nach jedem `Enter` zurück mit der eingelesenen Zeile. Wenn die Eingabe
+noch nicht fertig ist, sollten Sie einen Hilfsprompt ausgeben (damit der User
+erkennt, dass es weitergeht) und die nächsten Eingaben mit dazu nehmen. Zum Sammeln
+der Zeilen können Sie einen `StringBuilder` gut nutzen. Erst, wenn die Eingabe
+abgeschlossen ist, wandeln Sie den Inhalt des `StringBuilder` in einen `String` um
+und übergeben ihn der Pipeline. In Lispy ist es relativ einfach, das Ende der
+Eingabe zu erkennen: Zu jeder öffnenden Klammer muss es auch eine schließende
+Klammer geben, d.h. im einfachsten Fall zählt man die Klammern im Eingabestring mit
+und interpretiert die Eingabe, wenn die Differenz zwischen öffnenden Klammern und
+schließenden Klammern verschwindet. Im Mini-C++ ist das etwas anspruchsvoller.
+Schauen Sie sich dazu Ihre konkrete Syntax einmal genauer an: An welchen Stellen
+können Sie erkennen, dass ein Statement vollständig sein muss? Woran erkennen Sie
+komplexere Gebilde, die als gesamtes Konstrukt verarbeitet werden müssen? Das bloße
+Zählen von `;` und Klammern wird in Mini-C++ nicht immer genügen; gleichzeitig
+wollen Sie noch nicht die Arbeit des Parsers übernehmen. Überlegen Sie sich eine
+geeignete Heuristik, damit Sie auch Funktionsdefinitionen "unfallfrei" einlesen
+können.
+
+Und definieren Sie sich eine spezielle Eingabe wie `:wq` o.ä., mit der sich Ihre
+REPL sauber verabschiedet.
+:::
