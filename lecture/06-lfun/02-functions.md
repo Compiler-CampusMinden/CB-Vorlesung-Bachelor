@@ -704,6 +704,50 @@ prüfen (deshalb das `limit()` auf die Anzahl der Argumente).
 :::
 ::::
 
+::: notes
+# Defaultwerte im Interpreter für Funktionen
+
+Wir haben bisher für unsere Typen passende Defaultwerte im Interpreter definiert;
+beispielsweise nutzt unser Lispy-Interpreter für nicht initialisierte
+`int`-Variablen den Wert 0.
+
+Für `void` haben wir oben bereits einen passenden Wert definiert: `UNIT`.
+
+Für den `FunType` wird es spannender. Wir haben im `FunType` die Liste der
+Parametertypen und den Rückgabetyp der Funktion. Wir müssen nun ein `Value` bauen,
+welches kompatibel zu `Callable` ist und bei einem Aufruf im Interpreter nichts tut
+(eine [*NOOP*](https://de.wikipedia.org/wiki/Nulloperation) realisiert). Die
+Rückgabe können wir aus dem Defaultwert für den Rückgabetyp im `FunType` bestimmen:
+
+``` java
+@Override
+protected Value defaultFor(Type t) {
+    if (t == VOID) return UNIT;
+    if (t instanceof FunType ft) return (NativeFunVal) _ -> defaultFor(ft.type());
+    return super.defaultFor(t);
+}
+```
+
+Unabhängig von den übergebenen Argumenten liefert der Lambda-Ausdruck stets den
+Defaultwert für den Rückgabetyp der Funktion.
+
+Damit sollte dann beispielsweise das Programm
+
+``` clojure
+(def x : ((int) -> int))
+(x 1)
+```
+
+den Default für `int` liefern (eine 0), und
+
+``` clojure
+(def x : (() -> void))
+(x)
+```
+
+sollte `UNIT` liefern (der Default für `void`).
+:::
+
 # Wrap-Up
 
 -   Interpretation von Funktionen:
