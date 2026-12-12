@@ -613,7 +613,7 @@ erlaubt.
 :::
 :::::
 
-# L-Fun: Closures
+# L-Fun: Funktionswerte und Closures
 
 ::: notes
 In Lispy können wir Funktionen auch in lokalen Scopes und insbesondere auch
