@@ -20,31 +20,28 @@ Betrachten Sie das folgende Lispy-Programm:
 (+ (addFive 3) (addTen 3))
 ```
 
-Erklären Sie die Abläufe im Nameresolver, Typechecker und Interpreter anhand der Implementierungsskizze im Skript.
-Unterscheiden Sie ausdrücklich zwischen den einmalig
-aufgebauten Symboltabellen (Resolver-Scopes) und den bei jedem Funktionsaufruf neu erzeugten
-Interpreter-Environments.
+Erklären Sie die Abläufe im Nameresolver, Typechecker und Interpreter anhand der
+Implementierungsskizze im Skript. Unterscheiden Sie ausdrücklich zwischen den
+einmalig aufgebauten Symboltabellen (Resolver-Scopes) und den bei jedem
+Funktionsaufruf neu erzeugten Interpreter-Environments.
 
-# A7.2: L-Fun: Definition von Builtin-Funktionen (\**)
+# A7.2: L-Fun: Definition von Builtin-Funktionen (\*\*)
 
-Im Skript wurde `print : int -> void` als native Funktion in die
-Lispy-Pipeline eingebunden.
+Im Skript wurde `print : int -> void` als native Funktion in die Lispy-Pipeline
+eingebunden.
 
 Entwerfen Sie eine Funktion mit **mindestens zwei Parametern** und einem
-**nicht-`void`-Rückgabetyp**. Geben Sie ihre Definition mittels
-`BuiltinFunDef` an.
+**nicht-`void`-Rückgabetyp**. Geben Sie ihre Definition mittels `BuiltinFunDef` an.
 
-Funktioniert Ihr Builtin unmittelbar mit dem im Skript
-gezeigten Tooling? Unterscheiden Sie dabei zwischen der **Typprüfung des
-Aufrufs** und der **Java-Implementierung**, die die ausgewerteten `Value`-Objekte
-verarbeitet. Welche Annahmen muss diese Implementierung über Anzahl und Typen
-der Argumente machen?
-
+Funktioniert Ihr Builtin unmittelbar mit dem im Skript gezeigten Tooling?
+Unterscheiden Sie dabei zwischen der **Typprüfung des Aufrufs** und der
+**Java-Implementierung**, die die ausgewerteten `Value`-Objekte verarbeitet. Welche
+Annahmen muss diese Implementierung über Anzahl und Typen der Argumente machen?
 
 # A7.3: C-Fun: Funktionen in Mini-C++ (\*\*)
 
-Wir erweitern C-If aus dem letzten Übungsblatt zu **C-Fun**. Ausgangspunkt
-ist Ihre bestehende ANTLR-Pipeline aus C-If.
+Wir erweitern C-If aus dem letzten Übungsblatt zu **C-Fun**. Ausgangspunkt ist Ihre
+bestehende ANTLR-Pipeline aus C-If.
 
 ::: important
 ## Waschzettel: In (Mini-) C++ sieht es so aus ...
@@ -59,32 +56,41 @@ ist Ihre bestehende ANTLR-Pipeline aus C-If.
 | Funktion ohne Rückgabewert | `: void`                                                     | `void`                                                   |
 | Funktionen und Scopes      | `definition scope <- parameter scope <- function body scope` | `global scope <- parameter scope <- function body scope` |
 | Defaultparameter           | `(defn f ((x:int 42) (y:int)) : int  ...)`                   | n.a.                                                     |
-| Hoisting                   | für Funktionen, pro Scope                                    | **für Funktionen, globaler Scope**                            |
+| Hoisting                   | für Funktionen, pro Scope                                    | **für Funktionen, globaler Scope**                       |
 | Closures                   | `(def a : ((int) -> int) foo)  (a 3)`                        | n.a.                                                     |
 | Rekursive Funktionen       | `defn bar (()) : void  (bar))`                               | `void bar() { bar(); }`                                  |
 | Native Funktion (Ausgabe)  | `(print 42)`                                                 | `print_int(42);`                                         |
 
 In C-Fun gelten analog zum echten C++ folgende Festlegungen:
 
-- **Funktionsdefinitionen** stehen ausschließlich auf **oberster Programmebene**.
-- Funktionen haben null oder mehr Parameter der bereits unterstützten Typen.
-- **Aufrufe** erfolgen ausschließlich über einen **Funktionsnamen**.
-- C-Fun unterstützt **weder Defaultargumente noch Closures oder Lambdas**.
-- C-Fun kennt **keine Funktionswerte** - Aufrufe können  nicht über eine Variable mit Funktionswert und nicht über einen beliebigen Callee-Ausdruck erfolgen.
-- **Funktionsdefinitionen** werden auf **oberster Ebene gehoistet**. Deshalb sind
- gegenseitige Aufrufe ohne Vorwärtsdeklaration in C-Fun zulässig.
-- `return` mit Ausdruck ist in Funktionen mit Rückgabewert zulässig. Eine
- `void`-Funktion endet ohne `return` am Ende ihres Körpers.
-- `print_int : int -> void` steht als native Funktion zur Ausgabe von Integern auf der Konsole zur Verfügung.
+-   **Funktionsdefinitionen** stehen ausschließlich auf **oberster Programmebene**.
+-   Funktionen haben null oder mehr Parameter der bereits unterstützten Typen.
+-   **Aufrufe** erfolgen ausschließlich über einen **Funktionsnamen**.
+-   C-Fun unterstützt **weder Defaultargumente noch Closures oder Lambdas**.
+-   C-Fun kennt **keine Funktionswerte** - Aufrufe können nicht über eine Variable
+    mit Funktionswert und nicht über einen beliebigen Callee-Ausdruck erfolgen.
+-   **Funktionsdefinitionen** werden auf **oberster Ebene gehoistet**. Deshalb sind
+    gegenseitige Aufrufe ohne Vorwärtsdeklaration in C-Fun zulässig.
+-   `return` mit Ausdruck ist in Funktionen mit Rückgabewert zulässig. Eine
+    `void`-Funktion endet ohne `return` am Ende ihres Körpers.
+-   `print_int : int -> void` steht als native Funktion zur Ausgabe von Integern auf
+    der Konsole zur Verfügung.
 
 **Abgrenzung zu echtem C++**:
 
-C++ kennt durchaus Defaultargumente: Defaultparameter müssen ganz **rechts** in der Parameterliste einer Funktionsdefinition stehen, d.h.
-sie dürfen nicht beliebig mit Parametern ohne Defaults gemischt werden. Die Werte für die Defaults müssen außerdem zur Compile-Zeit bekannt sein (konstante Ausdrücke). Deshalb lassen wir dieses Feature in C-Fun/Mini-C++ weg.
+C++ kennt durchaus Defaultargumente: Defaultparameter müssen ganz **rechts** in der
+Parameterliste einer Funktionsdefinition stehen, d.h. sie dürfen nicht beliebig mit
+Parametern ohne Defaults gemischt werden. Die Werte für die Defaults müssen außerdem
+zur Compile-Zeit bekannt sein (konstante Ausdrücke). Deshalb lassen wir dieses
+Feature in C-Fun/Mini-C++ weg.
 
-In C++ werden Closures über spezielle Sprachmittel wie Lambdas oder Funktionsobjekte (*Functors*) realisiert, da C++ keine native Unterstützung für Closures im Sinne von "Umgebungsbindung" wie in rein funktionalen Sprachen bzw. unserem Lispy bietet. Deshalb lassen wir dieses Feature in C-Fun/Mini-C++ weg.
+In C++ werden Closures über spezielle Sprachmittel wie Lambdas oder Funktionsobjekte
+(*Functors*) realisiert, da C++ keine native Unterstützung für Closures im Sinne von
+"Umgebungsbindung" wie in rein funktionalen Sprachen bzw. unserem Lispy bietet.
+Deshalb lassen wir dieses Feature in C-Fun/Mini-C++ weg.
 
-**Wichtig**: In echtem C++ gibt es **kein** Hoisting!  Für einen Aufruf vor der Definition nutzt man stattdessen "Vorwärtsdeklaration" (*forward declaration*):
+**Wichtig**: In echtem C++ gibt es **kein** Hoisting! Für einen Aufruf vor der
+Definition nutzt man stattdessen "Vorwärtsdeklaration" (*forward declaration*):
 
 ``` cpp
 int bar(int);               // forward declaration
@@ -106,11 +112,13 @@ int bar(int n) {
 }
 ```
 
-Damit unsere Mini-C++-Toolchain nicht zu komplex wird, werden wir **abweichend** vom echten C++ **Hoisting für Funktionen (pro Scope)**
-benutzen. Damit entfällt in Mini-C++ der Bedarf für Vorwärtsdeklarationen - gleichzeitig ist nicht mehr jedes Programm in Mini-C++
-kompatibel mit dem echten C++.
+Damit unsere Mini-C++-Toolchain nicht zu komplex wird, werden wir **abweichend** vom
+echten C++ **Hoisting für Funktionen (pro Scope)** benutzen. Damit entfällt in
+Mini-C++ der Bedarf für Vorwärtsdeklarationen - gleichzeitig ist nicht mehr jedes
+Programm in Mini-C++ kompatibel mit dem echten C++.
 
-Unser Mini-C++ bekommt eine native Funktion `print_int : int -> void` analog zum Beispiel im Skript.
+Unser Mini-C++ bekommt eine native Funktion `print_int : int -> void` analog zum
+Beispiel im Skript.
 :::
 
 ## Schritt 1: C-Fun ausprobieren
@@ -153,28 +161,22 @@ neuen Regeln. Testen Sie Ihren Code.
 Leiten Sie den Interpreter für C-Fun von `InterpreterCif` ab und ergänzen Sie die
 neuen Regeln. Testen Sie Ihren Code.
 
-
-
-
-
 # A7.4: Vertiefung: Funktionen als Argumente (\*\*\*)
 
-In L-Fun sind Funktionen Werte. Im Skript wurde gezeigt, wie man Funktionen
-an Variablen bindet und aus einer Funktion zurückgibt. Untersuchen Sie nun,
-wie eine Funktion **als Argument** an eine andere Funktion übergeben wird.
+In L-Fun sind Funktionen Werte. Im Skript wurde gezeigt, wie man Funktionen an
+Variablen bindet und aus einer Funktion zurückgibt. Untersuchen Sie nun, wie eine
+Funktion **als Argument** an eine andere Funktion übergeben wird.
 
-1. Schreiben Sie ein kurzes L-Fun-Programm mit einer Funktion
-  `applyTwice()`, die eine Funktion vom Typ `((int) -> int)` und einen
-Integer entgegennimmt. Sie soll die übergebene Funktion zweimal
-hintereinander anwenden und das Ergebnis zurückgeben.
-2. Übergeben Sie `applyTwice()` einmal eine benannte Funktion und einmal
-eine Closure. Geben Sie für beide Aufrufe das erwartete Ergebnis an.
-3. Skizzieren Sie für diese Aufrufe den relevanten AST, die
-Typprüfung des Funktionsparameters und die Environment-Kette beim
-Ausführen.
-4. Erläutern Sie, warum der Typechecker beim Aufruf über den Parameter
-keine Defaultparameter der übergebenen Funktion nutzen kann.
-
+1.  Schreiben Sie ein kurzes L-Fun-Programm mit einer Funktion `applyTwice()`, die
+    eine Funktion vom Typ `((int) -> int)` und einen Integer entgegennimmt. Sie soll
+    die übergebene Funktion zweimal hintereinander anwenden und das Ergebnis
+    zurückgeben.
+2.  Übergeben Sie `applyTwice()` einmal eine benannte Funktion und einmal eine
+    Closure. Geben Sie für beide Aufrufe das erwartete Ergebnis an.
+3.  Skizzieren Sie für diese Aufrufe den relevanten AST, die Typprüfung des
+    Funktionsparameters und die Environment-Kette beim Ausführen.
+4.  Erläutern Sie, warum der Typechecker beim Aufruf über den Parameter keine
+    Defaultparameter der übergebenen Funktion nutzen kann.
 
 <!--
 ``` clojure
