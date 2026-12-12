@@ -63,7 +63,7 @@ Laufvariable ist nur im Inneren der Schleife sichtbar.
 
 Wir wollen die neuen Features zunächst direkt in C++ ausprobieren.
 
-Schreiben Sie ein C++-Programm `lif.cpp` mit dem üblichen `main()`-Block und
+Schreiben Sie ein C++-Programm `if.cpp` mit dem üblichen `main()`-Block und
 untersuchen Sie aktiv die neuen Features von Mini-C++. Ergänzen Sie an geeigneten
 Stellen `std::cout`-Ausgaben, sodass die Werte sichtbar werden.
 
