@@ -20,118 +20,161 @@ Betrachten Sie das folgende Lispy-Programm:
 (+ (addFive 3) (addTen 3))
 ```
 
-Erklären Sie die Abläufe im Nameresolver, Typechecker und Interpreter.
+Erklären Sie die Abläufe im Nameresolver, Typechecker und Interpreter anhand der Implementierungsskizze im Skript.
+Unterscheiden Sie ausdrücklich zwischen den einmalig
+aufgebauten Symboltabellen (Resolver-Scopes) und den bei jedem Funktionsaufruf neu erzeugten
+Interpreter-Environments.
 
 # A7.2: L-Fun: Definition von Builtin-Funktionen (\**)
 
-Im Skript wurde modelliert, wie native Funktionen definiert und in die Lispy-Pipeline
-eingebunden werden können. Für die `print : int -> void`-Funktion wurde dies konkret
-demonstriert.
+Im Skript wurde `print : int -> void` als native Funktion in die
+Lispy-Pipeline eingebunden.
 
-Überlegen Sie sich eine weitere Funktion mit mehreren Parametern und einem nicht-`void`-Rückgabetyp
-und geben Sie die Definition mittels `BuiltinFunDef` dafür an. Würde Ihre Builtin-Funktion direkt mit dem
-im Skript gezeigten Tooling funktionieren?
+Entwerfen Sie eine Funktion mit **mindestens zwei Parametern** und einem
+**nicht-`void`-Rückgabetyp**. Geben Sie ihre Definition mittels
+`BuiltinFunDef` an.
+
+Funktioniert Ihr Builtin unmittelbar mit dem im Skript
+gezeigten Tooling? Unterscheiden Sie dabei zwischen der **Typprüfung des
+Aufrufs** und der **Java-Implementierung**, die die ausgewerteten `Value`-Objekte
+verarbeitet. Welche Annahmen muss diese Implementierung über Anzahl und Typen
+der Argumente machen?
 
 
-# A7.3: C-Fun: Funktionen (\*\*)
+# A7.3: C-Fun: Funktionen in Mini-C++ (\*\*)
 
-Wir erweitern C-If aus dem letzten Übungsblatt zu **C-Fun**. Unterstützt wird die nachfolgend im Waschzettel festgelegte Mini-C++-Teilmenge.
-
-::: tip
-Nutzen Sie Ihre bestehende **ANTLR-Pipeline** aus C-If als Ausgangspunkt. Erweitern
-Sie die ANTLR-Grammatik, leiten Sie den AST-Builder und die übrigen Komponenten zu
-den entsprechenden C-Fun-Bausteinen ab und ergänzen Sie die neuen Fälle.
-:::
+Wir erweitern C-If aus dem letzten Übungsblatt zu **C-Fun**. Ausgangspunkt
+ist Ihre bestehende ANTLR-Pipeline aus C-If.
 
 ::: important
 ## Waschzettel: In (Mini-) C++ sieht es so aus ...
 
-| Zweck                          | L-If (Lispy)                                              | C-If (Mini-C++)                                   |
-|:-------------------------------|:----------------------------------------------------------|:--------------------------------------------------|
-| Funktionsdefinition                 | `(defn foo ((x:int)) : int  (return (+ x a))`                                         |                                    |
-| Funktionsaufruf                            | `(foo 1)`                                                    |                                         |
-| Rückgabewerte                     | `(return (+ x a))` | |
-| Funktionen und Scopes         | `definition scope <- parameter scope <- function body scope`                                                          |                                                   |
-| Hoisting | für Funktionen, pro Scope                                       |                       |
-| Defaultparameter  | `(defn f ((x:int 42) (y:int)) : int  (return (+ y x)))`                         |              |
-| Closures                      | `(times 5 (i) sform+)`                                    |          |
-| Rekursive Funktionen                              |                                                           |                                                   |
-| Native Funktionen              | n.a.                                                      |           |
+| Zweck                      | L-Fun (Lispy)                                                | C-Fun (Mini-C++)                                         |
+|:---------------------------|:-------------------------------------------------------------|:---------------------------------------------------------|
+| Funktionsdefinition        | `(defn foo ((x:int)) : int  ...)`                            | `int foo(int x) { ... }`                                 |
+| Rückgabe mit Wert          | `(return (+ x 1))`                                           | `return x+1;`                                            |
+| Aufruf als Ausdruck        | `(foo 1)`                                                    | `foo(1)`                                                 |
+| Aufruf als Statement       | `(foo 1)`                                                    | `foo(1);`                                                |
+| Aufruf über Ausdruck       | `((makeAdder 5) 3)`                                          | n.a.                                                     |
+| Funktion ohne Rückgabewert | `: void`                                                     | `void`                                                   |
+| Funktionen und Scopes      | `definition scope <- parameter scope <- function body scope` | `global scope <- parameter scope <- function body scope` |
+| Defaultparameter           | `(defn f ((x:int 42) (y:int)) : int  ...)`                   | n.a.                                                     |
+| Hoisting                   | für Funktionen, pro Scope                                    | **für Funktionen, globaler Scope**                            |
+| Closures                   | `(def a : ((int) -> int) foo)  (a 3)`                        | n.a.                                                     |
+| Rekursive Funktionen       | `defn bar (()) : void  (bar))`                               | `void bar() { bar(); }`                                  |
+| Native Funktion (Ausgabe)  | `(print 42)`                                                 | `print_int(42);`                                         |
 
-In C++ können Sie in den Blöcken der Verzweigung oder Schleifen auch mehrere
-Statements ausführen (wie in Lispy auch). Die `for`-Schleife muss nur in der
-gezeigten Syntax unterstützt werden: `for (vardecl ; condition ; update) { stmt+ }`,
-wobei bei der Deklaration der Laufvariablen eine Initialisierung notwendig ist. Die
-Laufvariable ist nur im Inneren der Schleife sichtbar.
+In C-Fun gelten analog zum echten C++ folgende Festlegungen:
+
+- **Funktionsdefinitionen** stehen ausschließlich auf **oberster Programmebene**.
+- Funktionen haben null oder mehr Parameter der bereits unterstützten Typen.
+- **Aufrufe** erfolgen ausschließlich über einen **Funktionsnamen**.
+- C-Fun unterstützt **weder Defaultargumente noch Closures oder Lambdas**.
+- C-Fun kennt **keine Funktionswerte** - Aufrufe können  nicht über eine Variable mit Funktionswert und nicht über einen beliebigen Callee-Ausdruck erfolgen.
+- **Funktionsdefinitionen** werden auf **oberster Ebene gehoistet**. Deshalb sind
+ gegenseitige Aufrufe ohne Vorwärtsdeklaration in C-Fun zulässig.
+- `return` mit Ausdruck ist in Funktionen mit Rückgabewert zulässig. Eine
+ `void`-Funktion endet ohne `return` am Ende ihres Körpers.
+- `print_int : int -> void` steht als native Funktion zur Ausgabe von Integern auf der Konsole zur Verfügung.
+
+**Abgrenzung zu echtem C++**:
+
+C++ kennt durchaus Defaultargumente: Defaultparameter müssen ganz **rechts** in der Parameterliste einer Funktionsdefinition stehen, d.h.
+sie dürfen nicht beliebig mit Parametern ohne Defaults gemischt werden. Die Werte für die Defaults müssen außerdem zur Compile-Zeit bekannt sein (konstante Ausdrücke). Deshalb lassen wir dieses Feature in C-Fun/Mini-C++ weg.
+
+In C++ werden Closures über spezielle Sprachmittel wie Lambdas oder Funktionsobjekte (*Functors*) realisiert, da C++ keine native Unterstützung für Closures im Sinne von "Umgebungsbindung" wie in rein funktionalen Sprachen bzw. unserem Lispy bietet. Deshalb lassen wir dieses Feature in C-Fun/Mini-C++ weg.
+
+**Wichtig**: In echtem C++ gibt es **kein** Hoisting!  Für einen Aufruf vor der Definition nutzt man stattdessen "Vorwärtsdeklaration" (*forward declaration*):
+
+``` cpp
+int bar(int);               // forward declaration
+
+int foo(int n) {
+    if (n == 0) {
+        return 0;
+    } else {
+        return bar(n-1);
+    }
+}
+
+int bar(int n) {
+    if (n == 0) {
+        return 1;
+    } else {
+        return foo(n-1);
+    }
+}
+```
+
+Damit unsere Mini-C++-Toolchain nicht zu komplex wird, werden wir **abweichend** vom echten C++ **Hoisting für Funktionen (pro Scope)**
+benutzen. Damit entfällt in Mini-C++ der Bedarf für Vorwärtsdeklarationen - gleichzeitig ist nicht mehr jedes Programm in Mini-C++
+kompatibel mit dem echten C++.
+
+Unser Mini-C++ bekommt eine native Funktion `print_int : int -> void` analog zum Beispiel im Skript.
 :::
 
-## Schritt 1: C-If ausprobieren
+## Schritt 1: C-Fun ausprobieren
 
 Wir wollen die neuen Features zunächst direkt in C++ ausprobieren.
 
-Schreiben Sie ein C++-Programm `lif.cpp` mit dem üblichen `main()`-Block und
+Schreiben Sie ein C++-Programm `lfun.cpp` mit dem üblichen `main()`-Block und
 untersuchen Sie aktiv die neuen Features von Mini-C++. Ergänzen Sie an geeigneten
 Stellen `std::cout`-Ausgaben, sodass die Werte sichtbar werden.
 
 Übersetzen Sie es mit g++/clang und prüfen Sie, ob jeweils das Ergebnis Ihren
 Erwartungen entspricht.
 
-## Schritt 2: C-If-Grammatiken und AST ergänzen
+## Schritt 2: C-Fun-Grammatiken und AST ergänzen
 
 1.  Ergänzen Sie die **konkrete Grammatik** um passende Regeln für die neuen
     Sprachkonstrukte. Orientieren Sie dabei am Vorgehen im Skript.
 
-    Legen Sie Regeln sowohl für `for`- als auch `while`-Schleifen an.
-
-    **Priorität und Assoziativität**: Wie ist der Vorrang der Vergleichsoperatoren
-    in C++ gegenüber den bereits vorhandenen arithmetischen Operatoren? Wie werden
-    beispielsweise `1 < 2 == 11 > 22` und `1 + 2 < 11 * 22` korrekt geklammert?
-
 2.  Leiten Sie aus der konkreten Grammatik die notwendigen Ergänzungen Ihrer
-    **ANTLR-Grammatik** ab. Berücksichtigen Sie dabei die Vorrangregeln für die
-    Vergleichsoperatoren.
+    **ANTLR-Grammatik** ab.
 
 3.  Ergänzen Sie die **abstrakte Grammatik** und leiten Sie daraus die neuen
     Knotentypen für den AST ab.
 
-    Legen Sie dabei **keinen** eigenen Knoten für `for`-Schleifen an!
-
-4.  Leiten Sie den **AST-Builder** für C-If vom C-Var-AST-Builder ab und ergänzen
+4.  Leiten Sie den **AST-Builder** für C-Fun vom C-If-AST-Builder ab und ergänzen
     Sie die neuen Regeln. Testen Sie Ihren Code.
-
-    Führen Sie in der `visitXYZ()`-Methode für die `for`-Regel ein *Desugaring*
-    durch und stellen Sie eine geparste `for`-Schleife im AST als `while`-Schleife
-    dar. Achten Sie dabei insbesondere auf den Gültigkeitsbereich der in `for`
-    deklarierten Variable!
 
 ## Schritt 3: Nameresolver ableiten und ergänzen
 
-Leiten Sie den Nameresolver für C-If von `NameResolverCvar` ab und ergänzen Sie die
+Leiten Sie den Nameresolver für C-Fun von `NameResolverCif` ab und ergänzen Sie die
 neuen Regeln. Testen Sie Ihren Code.
 
-## Schritt 4: Typechecker erstellen
+## Schritt 4: Typechecker ableiten und ergänzen
 
-Schreiben Sie einen Typechecker `TypeCheckerCif` und binden Sie diesen in Ihre
-C-If-Pipeline ein. In C++ gilt wie in Lispy "**Truthiness**" im booleschen Kontext.
-Orientieren Sie sich am Vorgehen im Skript. Testen Sie Ihren Code.
+Leiten Sie den Typechecker für C-Fun von `TypeCheckerCif` ab und ergänzen Sie die
+neuen Regeln. Testen Sie Ihren Code.
 
 ## Schritt 5: Interpreter ableiten und ergänzen
 
-Leiten Sie den Interpreter für C-If von `InterpreterCvar` ab und ergänzen Sie die
+Leiten Sie den Interpreter für C-Fun von `InterpreterCif` ab und ergänzen Sie die
 neuen Regeln. Testen Sie Ihren Code.
 
 
 
 
 
-# A7.4: Vertiefung: Funktionen (\*\*\*)
+# A7.4: Vertiefung: Funktionen als Argumente (\*\*\*)
 
-Wir haben im Skript gesehen, dass Funktionen *first class citizens* sind und wie normale Variablen benutzt werden können. Insbesondere können wir Funktionen aus einer Funktion zurückgeben oder an Variablen binden. Nicht demonstriert wurde, wie man Funktionen
-als Parameter von Funktionen übergeben kann.
+In L-Fun sind Funktionen Werte. Im Skript wurde gezeigt, wie man Funktionen
+an Variablen bindet und aus einer Funktion zurückgibt. Untersuchen Sie nun,
+wie eine Funktion **als Argument** an eine andere Funktion übergeben wird.
 
-Schreiben Sie ein kurzes Lispy-Programm in der Sprachstufe L-Fun, welches eine Funktion
-als Parameter in eine andere Funktion übergibt. Erklären Sie die Syntax und Bedeutung
-und den Ablauf in der Lispy-Pipeline für dieses Programm.
+1. Schreiben Sie ein kurzes L-Fun-Programm mit einer Funktion
+  `applyTwice()`, die eine Funktion vom Typ `((int) -> int)` und einen
+Integer entgegennimmt. Sie soll die übergebene Funktion zweimal
+hintereinander anwenden und das Ergebnis zurückgeben.
+2. Übergeben Sie `applyTwice()` einmal eine benannte Funktion und einmal
+eine Closure. Geben Sie für beide Aufrufe das erwartete Ergebnis an.
+3. Skizzieren Sie für diese Aufrufe den relevanten AST, die
+Typprüfung des Funktionsparameters und die Environment-Kette beim
+Ausführen.
+4. Erläutern Sie, warum der Typechecker beim Aufruf über den Parameter
+keine Defaultparameter der übergebenen Funktion nutzen kann.
+
 
 <!--
 ``` clojure
