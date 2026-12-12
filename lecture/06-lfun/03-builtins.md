@@ -479,7 +479,7 @@ public class SemaInfo {
     var astBuilder = new LispyAstBuilderLfun();
     var ast = astBuilder.visitLfun(tree);
 
-    SemaInfo sema = new SemaInfo().preloadFun(PRINT);
+    var sema = new SemaInfo().preloadFun(PRINT);
 
     new NameResolverLfun().resolve(ast, sema);
     new TypeCheckerLfun().check(ast, sema);

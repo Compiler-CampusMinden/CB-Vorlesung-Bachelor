@@ -254,7 +254,7 @@ Danach interpretieren wir den Funktionskörper. Dies ist ein `BlockStmt`, und wi
 hatten in L-Var in `exec()` ungefähr diesen Code dafür:
 
 ``` java
-    case BlockStmt(var s) -> {
+    case BlockStmt(List<Stmt> s) -> {
         env = new Env(env);
         s.forEach(this::exec);
         env = env.parent();
@@ -494,7 +494,7 @@ Für den `NameResolverLfun` könnte das so aussehen:
 ```
 
 ``` java
-    case BlockStmt(var s) -> {
+    case BlockStmt(List<Stmt> s) -> {
         beginScope();
         hoistFunctions(s, scope); // pseudo forward declarations
         s.forEach(this::resolve);
@@ -533,7 +533,7 @@ public class InterpreterLfun extends InterpreterLif {
                 // env.define(name, new FunVal(params, body, env)) already done via hoistFunctions()
             }
 
-            case BlockStmt(var s) -> {
+            case BlockStmt(List<Stmt> s) -> {
                 env = new Env(env);
                 hoistFunctions(s, env); // pseudo forward declarations
                 s.forEach(this::exec);
@@ -586,7 +586,7 @@ Interessanter ist die Prüfung einer `CallExpr`:
 ``` java
     case CallExpr(Expr callee, List<Expr> args) -> {
         Type calleeType = check(callee);
-        if (!(calleeType instanceof FunType(var params, var ft)))
+        if (!(calleeType instanceof FunType(List<Type> params, Type ft)))
             throw new RuntimeException("call: function expected,");
         if (callee instanceof VarExpr v && sema.decls.get(v).decl() instanceof FunDecl f)
             checkArgsWithDefaults(args, f.params()); // use default params if needed
