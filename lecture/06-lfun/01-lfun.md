@@ -637,7 +637,7 @@ zurückgeben und später aufrufen:
 ((makeAdder 5) 3)
 ```
 
-:::: notes
+::::: notes
 Dabei "schließen" die lokalen Funktionen wie `add()` den lokalen Kontext beim
 Erzeugen "in sich ein": Das `n` in `add()` hängt direkt vom konkreten Aufruf von
 `makeAdder()` ab und muss in `add()` "gefangen" werden. Das nennt man auch
@@ -666,6 +666,30 @@ Entsprechend hat auch die Variable `addFive` diesen Typ - wir initialisieren sie
 dem Ergebnis eines `makeAdder()`-Aufrufs ...
 
 ::: tip
+## Funktionen als *First-Class Citizen*
+
+In Lispy sind Funktionen Werte erster Klasse ("first-class citizens").
+
+Das bedeutet: Eine Funktion kann wie eine Zahl oder eine Zeichenkette in einer
+Variablen gespeichert, als Argument an eine andere Funktion übergeben und als
+Ergebnis zurückgegeben werden. Eine zurückgegebene lokale Funktion bildet dabei eine
+Closure und kann weiterhin auf Variablen aus ihrer Definitionsumgebung zugreifen.
+
+So lassen sich beispielsweise Funktionen schreiben, die neue Funktionen erzeugen.
+Anders als in C, wo dafür meist Funktionszeiger verwendet werden, oder in Java und
+C++, wo spezielle Sprachmittel wie Lambdas und funktionale Interfaces
+beziehungsweise Funktionsobjekte zum Einsatz kommen, behandelt Lispy **Funktionen
+unmittelbar als reguläre Werte**.
+
+**Einschränkung**: Unsere Implementierung hat allerdings eine bewusste
+Einschränkung: Wird eine lokale Funktion mit Defaultparametern als Closure
+zurückgegeben, können diese Defaults beim späteren Aufruf nicht verwendet werden. In
+diesem Fall müssen alle Parameter explizit angegeben werden. Das ändert nichts
+daran, dass die Funktion als Wert behandelt wird; es schränkt lediglich die
+möglichen Aufrufe ein.
+:::
+
+::: tip
 ## Exkurs: Veränderliche Environments vs. persistente Environments als Closure
 
 Wer genau hinschaut, stellt fest, dass die Lispy-Closures recht großzügig sind. Sie
@@ -679,7 +703,7 @@ beispielsweise über "persistent Environments" realisiert. In [@Nystrom2021] (Ka
 11 "Resolving and Binding") findet sich eine sehr anschauliche Diskussion zu diesem
 Thema.
 :::
-::::
+:::::
 
 # L-Fun: Konkrete Syntax
 
