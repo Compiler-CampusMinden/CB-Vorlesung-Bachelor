@@ -460,6 +460,16 @@ pusht man dieses Statement auf den Stack und holt es anschließend wieder herunt
     }
 ```
 
+::: notes
+Der Typechecker wird den Typ der Expression im `ReturnStmt` prüfen und mit dem
+deklarierten Rückgabetyp der Funktion vergleichen.
+
+Weitere sinnvolle Prüfungen, etwa dass es auf jedem Pfad durch die Funktion ein
+`return` gibt oder dass pro Pfad nicht mehrere `return` auftreten, lassen wir in
+Lispy weg. Die dafür notwendige Kontrollflussanalyse würde den Rahmen unseres Moduls
+deutlich sprengen.
+:::
+
 # Hoisting von Funktionen
 
 ::: notes
