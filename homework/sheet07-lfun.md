@@ -20,6 +20,9 @@ Betrachten Sie das folgende Lispy-Programm:
 (+ (addFive 3) (addTen 3))
 ```
 
+Welchen Wert hat der letzte Ausdruck, und welche Umgebung wird jeweils von `addN`
+eingefangen?
+
 Erklären Sie die Abläufe im Nameresolver, Typechecker und Interpreter anhand der
 Implementierungsskizze im Skript. Unterscheiden Sie ausdrücklich zwischen den
 einmalig aufgebauten Symboltabellen (Resolver-Scopes) und den bei jedem
@@ -46,22 +49,23 @@ bestehende ANTLR-Pipeline aus C-If.
 ::: important
 ## Waschzettel: In (Mini-) C++ sieht es so aus ...
 
-| Zweck                      | L-Fun (Lispy)                                                | C-Fun (Mini-C++)                                         |
-|:---------------------------|:-------------------------------------------------------------|:---------------------------------------------------------|
-| Funktionsdefinition        | `(defn foo ((x:int)) : int  ...)`                            | `int foo(int x) { ... }`                                 |
-| Rückgabe mit Wert          | `(return (+ x 1))`                                           | `return x+1;`                                            |
-| Aufruf als Ausdruck        | `(foo 1)`                                                    | `foo(1)`                                                 |
-| Aufruf als Statement       | `(foo 1)`                                                    | `foo(1);`                                                |
-| Aufruf über Ausdruck       | `((makeAdder 5) 3)`                                          | n.a.                                                     |
-| Funktion ohne Rückgabewert | `: void`                                                     | `void`                                                   |
-| Funktionen und Scopes      | `definition scope <- parameter scope <- function body scope` | `global scope <- parameter scope <- function body scope` |
-| Defaultparameter           | `(defn f ((x:int 42) (y:int)) : int  ...)`                   | n.a.                                                     |
-| Hoisting                   | für Funktionen, pro Scope                                    | **für Funktionen, globaler Scope**                       |
-| Closures                   | `(def a : ((int) -> int) foo)  (a 3)`                        | n.a.                                                     |
-| Rekursive Funktionen       | `defn bar (()) : void  (bar))`                               | `void bar() { bar(); }`                                  |
-| Native Funktion (Ausgabe)  | `(print 42)`                                                 | `print_int(42);`                                         |
+| Zweck                       | L-Fun (Lispy)                                                | C-Fun (Mini-C++)                                         |
+|:----------------------------|:-------------------------------------------------------------|:---------------------------------------------------------|
+| Funktionsdefinition         | `(defn foo ((x:int)) : int  ...)`                            | `int foo(int x) { ... }`                                 |
+| Rückgabe mit Wert           | `(return (+ x 1))`                                           | `return x+1;`                                            |
+| Aufruf als Ausdruck         | `(foo 1)`                                                    | `foo(1)`                                                 |
+| Aufruf als Statement        | `(foo 1)`                                                    | `foo(1);`                                                |
+| Aufruf über Ausdruck        | `((makeAdder 5) 3)`                                          | n.a.                                                     |
+| Funktion ohne Rückgabewert  | `: void`                                                     | `void`                                                   |
+| Funktionen und Scopes       | `definition scope <- parameter scope <- function body scope` | `global scope <- parameter scope <- function body scope` |
+| Defaultparameter            | `(defn f ((x:int 42) (y:int)) : int  ...)`                   | n.a.                                                     |
+| Hoisting                    | für Funktionen, pro Scope                                    | **für Funktionen, globaler Scope**                       |
+| Funktionswerte und Closures | `(def a : ((int) -> int) foo)  (a 3)`                        | n.a.                                                     |
+| Rekursive Funktionen        | `(defn bar (()) : void  (bar))`                              | `void bar() { bar(); }`                                  |
+| Native Funktion (Ausgabe)   | `(print 42)`                                                 | `print_int(42);`                                         |
 
-In C-Fun gelten analog zum echten C++ folgende Festlegungen:
+Für C-Fun gelten in Anlehnung an echtes C++ folgende Festlegungen; Abweichungen von
+C++ sind unten erläutert:
 
 -   **Funktionsdefinitionen** stehen ausschließlich auf **oberster Programmebene**.
 -   Funktionen haben null oder mehr Parameter der bereits unterstützten Typen.
@@ -72,28 +76,31 @@ In C-Fun gelten analog zum echten C++ folgende Festlegungen:
 -   **Funktionsdefinitionen** werden auf **oberster Ebene gehoistet**. Deshalb sind
     gegenseitige Aufrufe ohne Vorwärtsdeklaration in C-Fun zulässig.
 -   `return` mit Ausdruck ist in Funktionen mit Rückgabewert zulässig. Eine
-    `void`-Funktion endet ohne `return` am Ende ihres Körpers.
+    `void`-Funktion endet am Ende ihres Körpers.
 -   `print_int : int -> void` steht als native Funktion zur Ausgabe von Integern auf
     der Konsole zur Verfügung.
 
 **Abgrenzung zu echtem C++**:
 
-C++ kennt durchaus Defaultargumente: Defaultparameter müssen ganz **rechts** in der
-Parameterliste einer Funktionsdefinition stehen, d.h. sie dürfen nicht beliebig mit
-Parametern ohne Defaults gemischt werden. Die Werte für die Defaults müssen außerdem
-zur Compile-Zeit bekannt sein (konstante Ausdrücke). Deshalb lassen wir dieses
-Feature in C-Fun/Mini-C++ weg.
+C++ unterstützt Defaultargumente. Beim Aufruf können nur Argumente **am Ende der
+Argumentliste** weggelassen werden, sofern für diese Defaults verfügbar sind.
+C-Fun/Mini-C++ verzichtet zur Vereinfachung darauf.
 
 In C++ werden Closures über spezielle Sprachmittel wie Lambdas oder Funktionsobjekte
-(*Functors*) realisiert, da C++ keine native Unterstützung für Closures im Sinne von
-"Umgebungsbindung" wie in rein funktionalen Sprachen bzw. unserem Lispy bietet.
-Deshalb lassen wir dieses Feature in C-Fun/Mini-C++ weg.
+realisiert. Zur Vereinfachung lassen wir dieses Feature in C-Fun/Mini-C++ weg.
 
-**Wichtig**: In echtem C++ gibt es **kein** Hoisting! Für einen Aufruf vor der
-Definition nutzt man stattdessen "Vorwärtsdeklaration" (*forward declaration*):
+Eine `void`-Funktion endet durch Erreichen des Körperendes; `return;` (ohne
+Ausdruck) wird in C-Fun nicht unterstützt.
+
+**Wichtig**: **In echtem C++ gibt es *kein* Hoisting!** C++ unterscheidet zwischen
+Deklaration und Definition. Eine Funktion muss vor ihrer Verwendung mindestens
+deklariert sein; ihre Definition darf später folgen. Dafür kann man eine
+"Vorwärtsdeklaration" (*forward declaration*) verwenden. Beispiel mit der
+Vorwärtsdeklarierung der Funktion `bar()`, die vor ihrer Definition durch `foo()`
+aufgerufen wird:
 
 ``` cpp
-int bar(int);               // forward declaration
+int bar(int);               // forward declaration for bar()
 
 int foo(int n) {
     if (n == 0) {
@@ -113,7 +120,7 @@ int bar(int n) {
 ```
 
 Damit unsere Mini-C++-Toolchain nicht zu komplex wird, werden wir **abweichend** vom
-echten C++ **Hoisting für Funktionen (pro Scope)** benutzen. Damit entfällt in
+echten C++ **Hoisting für Funktionen im globalen Scope** benutzen. Damit entfällt in
 Mini-C++ der Bedarf für Vorwärtsdeklarationen - gleichzeitig ist nicht mehr jedes
 Programm in Mini-C++ kompatibel mit dem echten C++.
 
@@ -125,7 +132,7 @@ Beispiel im Skript.
 
 Wir wollen die neuen Features zunächst direkt in C++ ausprobieren.
 
-Schreiben Sie ein C++-Programm `lfun.cpp` mit dem üblichen `main()`-Block und
+Schreiben Sie ein C++-Programm `cfun.cpp` mit dem üblichen `main()`-Block und
 untersuchen Sie aktiv die neuen Features von Mini-C++. Ergänzen Sie an geeigneten
 Stellen `std::cout`-Ausgaben, sodass die Werte sichtbar werden.
 
@@ -135,7 +142,7 @@ Erwartungen entspricht.
 ## Schritt 2: C-Fun-Grammatiken und AST ergänzen
 
 1.  Ergänzen Sie die **konkrete Grammatik** um passende Regeln für die neuen
-    Sprachkonstrukte. Orientieren Sie dabei am Vorgehen im Skript.
+    Sprachkonstrukte. Orientieren Sie sich dabei am Vorgehen im Skript.
 
 2.  Leiten Sie aus der konkreten Grammatik die notwendigen Ergänzungen Ihrer
     **ANTLR-Grammatik** ab.
@@ -175,8 +182,9 @@ Funktion **als Argument** an eine andere Funktion übergeben wird.
     Closure. Geben Sie für beide Aufrufe das erwartete Ergebnis an.
 3.  Skizzieren Sie für diese Aufrufe den relevanten AST, die Typprüfung des
     Funktionsparameters und die Environment-Kette beim Ausführen.
-4.  Erläutern Sie, warum der Typechecker beim Aufruf über den Parameter keine
-    Defaultparameter der übergebenen Funktion nutzen kann.
+4.  Erläutern Sie, warum der Typechecker in unserer Lispy-Implementierung beim
+    Aufruf über den Parameter keine Defaultparameter der übergebenen Funktion nutzen
+    kann.
 
 <!--
 ``` clojure
