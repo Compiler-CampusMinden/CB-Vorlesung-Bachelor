@@ -46,7 +46,7 @@ Annahmen muss diese Implementierung über Anzahl und Typen der Argumente machen?
 Wir erweitern C-If aus dem letzten Übungsblatt zu **C-Fun**. Ausgangspunkt ist Ihre
 bestehende ANTLR-Pipeline aus C-If.
 
-::: important
+:::: important
 ## Waschzettel: In (Mini-) C++ sieht es so aus ...
 
 | Zweck                       | L-Fun (Lispy)                                                | C-Fun (Mini-C++)                                         |
@@ -73,15 +73,14 @@ C++ sind unten erläutert:
 -   C-Fun unterstützt **weder Defaultargumente noch Closures oder Lambdas**.
 -   C-Fun kennt **keine Funktionswerte** - Aufrufe können nicht über eine Variable
     mit Funktionswert und nicht über einen beliebigen Callee-Ausdruck erfolgen.
--   **Funktionsdefinitionen** werden auf **oberster Ebene gehoistet**. Deshalb sind
-    gegenseitige Aufrufe ohne Vorwärtsdeklaration in C-Fun zulässig.
+-   **Funktionsdefinitionen** werden auf **oberster Ebene *gehoistet***. Deshalb
+    sind gegenseitige Aufrufe ohne Vorwärtsdeklaration in C-Fun zulässig.
 -   `return` mit Ausdruck ist in Funktionen mit Rückgabewert zulässig. Eine
     `void`-Funktion endet am Ende ihres Körpers.
 -   `print_int : int -> void` steht als native Funktion zur Ausgabe von Integern auf
     der Konsole zur Verfügung.
 
-**Abgrenzung zu echtem C++**:
-
+::: {.details title="Abgrenzung zu echtem C++"}
 C++ unterstützt Defaultargumente. Beim Aufruf können nur Argumente **am Ende der
 Argumentliste** weggelassen werden, sofern für diese Defaults verfügbar sind.
 C-Fun/Mini-C++ verzichtet zur Vereinfachung darauf.
@@ -123,10 +122,8 @@ Damit unsere Mini-C++-Toolchain nicht zu komplex wird, werden wir **abweichend**
 echten C++ **Hoisting für Funktionen im globalen Scope** benutzen. Damit entfällt in
 Mini-C++ der Bedarf für Vorwärtsdeklarationen - gleichzeitig ist nicht mehr jedes
 Programm in Mini-C++ kompatibel mit dem echten C++.
-
-Unser Mini-C++ bekommt eine native Funktion `print_int : int -> void` analog zum
-Beispiel im Skript.
 :::
+::::
 
 ## Schritt 1: C-Fun ausprobieren
 
