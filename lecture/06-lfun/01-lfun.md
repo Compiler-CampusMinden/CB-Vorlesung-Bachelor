@@ -29,6 +29,11 @@ Konkrete Syntax und AST erhalten dafür Regeln für Definition, Aufruf, Rückgab
 Funktionstypen.
 :::
 
+::: youtube
+Vorlesung \[[YT](https://youtu.be/8rKPTqos7ME)\],
+\[[HSBI](https://medienportal.hsbi.de/video/cb-l-fun-berblick-syntax-und-ast/5d9ebc34e9efecd9979b716795a9d908)\]
+:::
+
 # L-Fun: Funktionsdefinition, Rückgabe und Aufruf
 
 ::: notes
