@@ -25,6 +25,11 @@ einfachen Variante haben Builtins keine Defaultparameter. Die deklarierte Signat
 ist ein Vertrag, den die native Implementierung einhalten muss.
 :::
 
+::: youtube
+Vorlesung \[[YT](https://youtu.be/oExiTkfcnKo)\],
+\[\[HSBI\](https://medienportal.hsbi.de/video/cb-l-fun-eingebaute-funktionen-builtins/a774236d2ce774d680037c634f15d8d9\]
+:::
+
 # Im Interpreter eingebaute Funktionen
 
 ::: notes
