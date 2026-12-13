@@ -392,7 +392,7 @@ Funktionsarten.
 :::
 ::::
 
-# Zwei Zeitpunkte, zwei Repräsentationen
+# Ein BuiltinFunDef - zwei Zeitpunkte, zwei Repräsentationen
 
 -   Statische Analyse: künstlicher AST-Knoten `print : int -> void`
 -   Laufzeit: ein nativer Funktionswert, der einen Integer ausgibt
