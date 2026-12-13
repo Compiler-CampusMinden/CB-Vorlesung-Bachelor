@@ -195,7 +195,7 @@ Funktion **als Argument** an eine andere Funktion übergeben wird.
 ```
 -->
 
-# A7.5: Vertiefung: Eine REPL für den Interpreter bauen (\*\*\*)
+# A7.5: Vertiefung: All I Want for Christmas Is REPL (\*\*\*)
 
 Eine REPL (Read-Eval-Print-Loop) ist ein Interpreter, der einen Prompt ausgibt, eine
 Eingabe einliest, diese parst, prüft und interpretiert, anschließend das Ergebnis
