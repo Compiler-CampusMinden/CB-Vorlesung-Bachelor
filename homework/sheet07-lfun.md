@@ -165,7 +165,7 @@ neuen Regeln. Testen Sie Ihren Code.
 Leiten Sie den Interpreter für C-Fun von `InterpreterCif` ab und ergänzen Sie die
 neuen Regeln. Testen Sie Ihren Code.
 
-# A7.4: Vertiefung: Funktionen als Argumente (\*\*\*)
+# A7.4: Vertiefung: Have Yourself a Merry Little Closure (\*\*\*)
 
 In L-Fun sind Funktionen Werte. Im Skript wurde gezeigt, wie man Funktionen an
 Variablen bindet und aus einer Funktion zurückgibt. Untersuchen Sie nun, wie eine
