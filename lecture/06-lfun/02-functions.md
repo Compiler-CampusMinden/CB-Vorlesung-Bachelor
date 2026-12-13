@@ -31,6 +31,11 @@ Rückgabeausdrücke. Ausgelassene Argumente sind in dieser Modellierung nur bei 
 direkt erkennbaren Aufruf einer `FunDecl` zulässig.
 :::
 
+::: youtube
+Vorlesung \[[YT](https://youtu.be/NPKRsyRiwiE)\],
+\[[HSBI](https://medienportal.hsbi.de/video/cb-l-fun-benutzerdefinierte-funktionen/3f3dd6c214998394c502cb7ff32e82b0)\]
+:::
+
 # Funktionen: Von der Eingabe zum AST
 
 :::::: columns
