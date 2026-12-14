@@ -600,11 +600,49 @@ Fehlermeldung - ändert sich.
 
 ::: notes
 Im Typechecker müssen wir `check(Stmt)` um neue Fälle für `FunDecl` und `ReturnStmt`
-ergänzen. Für das `ReturnStmt` können wir ähnlich wie im Nameresolver den Trick mit
-dem Stack für `FunDecl` einsetzen, um an den Rückgabetyp der aktuellen Funktion zu
-kommen und diesen mit dem Typ des Ausdrucks im `ReturnStmt` vergleichen zu können.
+ergänzen. Die konkrete Umsetzung ist nicht weiter schwierig und verbleibt als Übung
+für die geneigte Leserin.
 
-Interessanter ist die Prüfung einer `CallExpr`:
+Dann können wir uns um die Funktionsaufrufe `CallExpr` kümmern. Dort müssen wir zwei
+Fälle unterscheiden: Aufruf direkt mit dem Funktionsnamen: `(foo 42)`, und Aufruf
+über eine Expression, die zu einer Funktion evaluiert: `((makeAdder 5) 3)`. Bei der
+ersten Variante ist der Callee eine `VarExpr`, zu der während der Namensauflösung im
+Sidetable als Deklarationsknoten die passende `FunDecl` im AST gespeichert wurde. In
+der zweiten Variante haben wir eine (beliebige) `Expr`, deren Typ sich zu unserem
+neuen `FunType` auflösen muss.
+
+Wir erweitern zunächst die Prüfung einer `VarExpr` und liefern für Funktionsaufrufe
+über den Funktionsnamen `(foo 42)` den zur `FunDecl` passenden `FunType` zurück:
+:::
+
+``` java
+    case VarExpr e -> {
+        Stmt decl = sema.decls.get(e).decl();
+        yield switch (decl) {
+            case FunDecl f -> funType(f); // (foo ...)
+            default -> super.check(e);  // normal variables
+        };
+    }
+```
+
+::: notes
+Wir hatten im `TypeCheckerLif` die `VarExpr` geprüft - dort musste im Sidetable zu
+dem `VarExpr`-Knoten eine `VarDecl` gespeichert sein, aus der wir den Typ der
+Variablen ablesen konnten.
+
+Der Callee von Funktionsaufrufen kann eine `VarExpr` sein: `(foo ...)` - hier wäre
+`foo` eine `VarExpr("foo")`. Wenn wir diesen Knoten im Sidetable auflösen und die
+zugehörige `FunDecl` bekommen, können wir diese in als `FunType` neu verpackt
+zurückliefern. Anderenfalls delegieren wir wie üblich weiter an die Superklasse.
+
+``` java
+protected FunType funType(FunDecl f) {
+    List<Type> params = f.params().stream().map(VarDecl::type).toList();
+    return new FunType(params, f.type());
+}
+```
+
+Dann können wir die Prüfung einer `CallExpr` formulieren:
 :::
 
 ``` java
@@ -620,52 +658,29 @@ Interessanter ist die Prüfung einer `CallExpr`:
     }
 ```
 
-::: notes
+:::: notes
 Wir lösen als erstes den Callee auf. Da wir in einem Funktionsaufruf sind, muss das
 einen Funktionstyp (`FunType`) liefern. Anderenfalls würden wir versuchen,
 beispielsweise eine Integer-Variable wie eine Funktion aufzurufen.
 
-Wenn der Callee eine `VarExpr` ist und wir im Sidetable vom Nameresolver her dazu
-eine `FunDecl` gespeichert haben, dann rufen wir die Funktion direkt auf:
-`(foo 3 4)`, d.h. hier können wir bei Bedarf Defaultparameter nutzen.
+Wenn der Callee eine `VarExpr` ist, haben wir im Sidetable vom Nameresolver her dazu
+eine `FunDecl` gespeichert. In diesem Fall rufen wir die Funktion direkt über den
+Namen auf: `(foo 3 4)`. Da wir hier Zugriff auf den `FunDecl`-Knoten mit den
+Parameterdefinitionen haben, können wir hier bei Bedarf die Defaultparameter nutzen.
+Die übergebenen Argumente müssen vom Typ her zu den Parametern passen - wir prüfen
+dies von links her in der Parameterliste.
 
-Anderenfalls rufen wir vermutlich gerade eine Closure auf (von der kennen wir nur
-die `FunType`). Hier kennen wir nur den `FunType` und nicht die `FunDecl` (die war
-irgendwo in einem lokalen Kind-Scope, den wir hier nicht sehen). In diesem Fall
-fehlen uns die Informationen zu Defaultparametern, weshalb die Argumentliste exakt
-so lang sein muss wie die Parameterliste. Zusätzlich müssen die Typen paarweise
-kompatibel sein.
-:::
-
-``` java
-    case VarExpr e -> {
-        Stmt decl = sema.decls.get(e).decl();
-        yield switch (decl) {
-            case FunDecl f -> funType(f);
-            default -> super.check(e);  // normal variables
-        };
-    }
-```
-
-:::: notes
-Wir hatten im `TypeCheckerLif` die `VarExpr` geprüft - dort musste im Sidetable zu
-dem `VarExpr`-Knoten eine `VarDecl` gespeichert sein, aus der wir den Typ der
-Variablen ablesen konnten.
-
-Der Callee von Funktionsaufrufen kann eine `VarExpr` sein: `(foo ...)` - hier wäre
-`foo` eine `VarExpr("foo")`. Wenn wir diesen Knoten im Sidetable auflösen und die
-zugehörige `FunDecl` bekommen, können wir diese in als `FunType` neu verpackt
-zurückliefern. Anderenfalls delegieren wir wie üblich weiter an die Superklasse.
+Anderenfalls rufen wir vermutlich gerade eine Closure auf. Hier kennen wir nur den
+`FunType` und nicht die `FunDecl` (die war irgendwo in einem lokalen Kind-Scope, den
+wir hier nicht sehen). In diesem Fall fehlen uns die Informationen zu
+Defaultparametern, weshalb die Argumentliste exakt so lang sein muss wie die
+Parameterliste. Zusätzlich müssen die Typen komplett paarweise kompatibel sein (kein
+Auffüllen fehlender Argumente mit Defaultwerten).
 
 Jetzt brauchen wir nur noch einige kleine Hilfsmethoden, um das Prüfen der Argumente
 vs. Parameter zu erledigen:
 
 ``` java
-protected FunType funType(FunDecl f) {
-    List<Type> params = f.params().stream().map(VarDecl::type).toList();
-    return new FunType(params, f.type());
-}
-
 protected void checkArgsWithDefaults(List<Expr> args, List<VarDecl> params) {
     // #args > #params is an error
     if (args.size() > params.size()) throw new RuntimeException("arguments in funcall exceed params in fundecl");
@@ -675,11 +690,8 @@ protected void checkArgsWithDefaults(List<Expr> args, List<VarDecl> params) {
     if (missingInit) throw new RuntimeException("found at least one remaining param w/o init expression");
 
     // check matching types: args vs. params (from left side of params)
-    List<Type> argTypes = args.stream().map(this::check).toList();
     List<Type> paramTypes = params.stream().limit(args.size()).map(VarDecl::type).toList();
-    for (int i = 0; i < argTypes.size(); i++)
-        checkTypes(argTypes.get(i), paramTypes.get(i));
-
+    checkFullArguments(args, paramTypes);
 }
 
 protected void checkFullArguments(List<Expr> args, List<Type> params) {
@@ -687,10 +699,11 @@ protected void checkFullArguments(List<Expr> args, List<Type> params) {
     if (args.size() != params.size()) throw new RuntimeException("call to closure: need as many args as params");
 
     // check matching types: args vs. params
-    List<Type> argTypes = args.stream().map(this::check).toList();
-    List<Type> paramTypes = params.stream().map(this::check).toList();
-    for (int i = 0; i < argTypes.size(); i++)
-        checkTypes(argTypes.get(i), paramTypes.get(i));
+    for (int i = 0; i < args.size(); i++) {
+        Type param = check(params.get(i)); // param: check for class types
+        Type arg = check(args.get(i)); // arg: type of expr
+        checkTypes(param, arg); // compare types: expected=param, actual=arg
+    }
 }
 ```
 
@@ -709,7 +722,7 @@ mögliche Defaultparameter fehlen.
 
 In `checkArgsWithDefaults()` haben wir den Fall, dass wir bei Bedarf Defaultwerte
 nutzen können. Wir schließen zunächst aus, dass wir mehr Argumente als
-Funktionsparameter haben. Weniger Argumente als Funktionsparameter sind ok, so lange
+Funktionsparameter haben. Weniger Argumente als Funktionsparameter sind ok, solange
 wir für die restlichen Parameter Defaults haben. Wir skippen entsprechend so viele
 Parameter, wie wir Argumente bekommen haben, und prüfen für die restlichen
 Parameter, ob der Initialisierungsausdruck gesetzt ist. Wenn das erfüllt ist, müssen
