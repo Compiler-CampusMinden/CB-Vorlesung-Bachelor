@@ -286,8 +286,8 @@ protected Value apply(FunVal fn, List<Value> args) {
                      ).toList();
 
     // bind args to params in current env (parameter scope)
-    List<String> names = fn.params().stream().map(VarDecl::name).toList();
-    for (int i = 0; i < names.size(); i++)  env.define(names.get(i), as.get(i));
+    for (int i = 0; i < as.size(); i++)
+        env.define(fn.params().get(i).name(), as.get(i));
 
     // evaluate body (second scope - function scope)
     exec(fn.body());
