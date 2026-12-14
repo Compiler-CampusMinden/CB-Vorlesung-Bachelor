@@ -429,45 +429,55 @@ passt, muss man hier das Vorgehen mit den Scopes spiegeln!
 }
 ```
 
-# Nameresolver: Prüfen von Return nur in Funktionen
+# Typechecker: Prüfen von Return nur in Funktionen
 
-::: notes
-Der Nameresolver stellt zusätzlich sicher, dass `return` nicht außerhalb von
+:::: notes
+Der Typechecker stellt zusätzlich sicher, dass `return` nicht außerhalb von
 Funktionen auftritt.
 
-Der Resolver muss sich dazu merken, ob er gerade eine Funktion verarbeitet. Dies
-kann man mit einem kleinen Hilfsstack erreichen: Vor dem Verarbeiten des `FunDecl`
-pusht man dieses Statement auf den Stack und holt es anschließend wieder herunter:
+::: tip
+Dies kann man prinzipiell auch bereits im Nameresolver tun (und im Video wird es
+auch noch so demonstriert), aber im Typechecker braucht man für die Prüfung des Typs
+von `ReturnStmt` den Rückgabetyp der aktuellen Funktion und muss damit ohnehin den
+Trick mit dem lokalen Funktionen-Stack aufbauen. Also bietet es sich an, die Prüfung
+"*Steht das `return` wirklich innerhalb einer Funktion?*" ebenfalls im Typechecker
+anzusiedeln. Damit bleibt der Nameresolver schlanker ...
 :::
 
+Der Typechecker muss sich dazu merken, ob er gerade eine Funktion verarbeitet. Dies
+kann man mit einem kleinen Hilfsstack erreichen: Vor dem Verarbeiten des `FunDecl`
+pusht man den Rückgabetyp der gerade betrachteten Funktion auf den Stack und holt es
+anschließend wieder herunter:
+::::
+
 ``` java
-    Deque<Stmt> funStack; // new field in NameResolverLfun
+    Deque<Type> funStack; // new field in TypeCheckerLfun
 ```
 
 \smallskip
 
 ``` java
-    // in resolve(Stmt stmt), case FunDecl:
+    // in check(Stmt stmt), case FunDecl:
     // ...
-    funStack.push(stmt); // NEW: for ReturnStmt
-    resolve(body); // produces second scope for body
+    funStack.push(type); // NEW: for ReturnStmt
+    params.forEach(this::check);  check(body);
     funStack.pop(); // NEW: for ReturnStmt
-    // ...
 ```
 
 \smallskip
 
 ``` java
-    // in resolve(Stmt stmt):
+    // in check(Stmt stmt):
     case ReturnStmt(Expr e) -> {
         if (funStack.isEmpty()) throw new RuntimeException("return outside function");
-        resolve(e);
+        checkTypes(funStack.peek(), check(e));
     }
 ```
 
 ::: notes
-Der Typechecker wird den Typ der Expression im `ReturnStmt` prüfen und mit dem
-deklarierten Rückgabetyp der Funktion vergleichen.
+Damit prüft der Typechecker den Typ der Expression im `ReturnStmt` und vergleicht
+diesen mit dem deklarierten Rückgabetyp der Funktion, und außerdem prüft der
+Typchecker, ob das `ReturnStmt` nur innerhalb von Funktionen auftaucht.
 
 Weitere sinnvolle Prüfungen, etwa dass es auf jedem Pfad durch die Funktion ein
 `return` gibt oder dass pro Pfad nicht mehrere `return` auftreten, lassen wir in
