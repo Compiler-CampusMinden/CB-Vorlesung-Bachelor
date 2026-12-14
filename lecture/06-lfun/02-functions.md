@@ -505,7 +505,6 @@ Für den `NameResolverLfun` könnte das so aussehen:
 
 ``` java
 @Override public SemaInfo resolve(List<Stmt> stmts, SemaInfo semaInfo) {
-    funStack = new ArrayDeque<>();
     hoistFunctions(stmts, semaInfo.globalScope); // pseudo forward declarations
     return super.resolve(stmts, semaInfo);
 }
