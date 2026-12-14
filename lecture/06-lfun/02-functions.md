@@ -149,8 +149,8 @@ aktuelle Environment - in der Funktion (und auch den Defaultausdrücken der
 Parameter) kann es ja Bezüge auf die zum Definitionszeitpunkt sichtbaren Namen
 geben.
 
-In Vorgriff auf die *builtin* Funktionen legen wir ein gemeinsames Interface
-`Callable` an, welches ein `Value` ist.
+In Vorgriff auf die [*builtin* Funktionen](03-builtins.md) legen wir ein gemeinsames
+Interface `Callable` an, welches ein `Value` ist.
 
 Außerdem brauchen wir zur Laufzeit noch einen Wert für den neuen Typ `void`. Auf
 Sprachebene liefert etwas vom Typ `void` keinen nutzbaren Wert; intern repräsentiert
