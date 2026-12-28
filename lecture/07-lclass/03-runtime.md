@@ -28,6 +28,10 @@ ist ein Vertrag, den die native Implementierung einhalten muss.
 :::
 
 
+TODO: Runtime: ClassVal vs. InstanceVal, Finden der ClassVal, Zugriff auf Felder, Aufruf von Methoden, Binden von "this" -> self in Python! CopyVal -> call-by-value semantik!
+
+
+
 # Im Interpreter eingebaute Funktionen
 
 ::: notes

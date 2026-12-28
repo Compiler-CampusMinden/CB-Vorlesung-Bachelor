@@ -34,6 +34,12 @@ direkt erkennbaren Aufruf einer `FunDecl` zulässig.
 :::
 
 
+
+TODO: Sema: was ist eine Klasse (ClassDecl), This, MemberAccess (lesend: Expr, schreibend: Assign, Methode: Call), ..., Auflösung lexikalisch vs. Member in Klasse
+
+
+
+
 # Funktionen: Von der Eingabe zum AST
 
 :::::: columns

@@ -31,6 +31,11 @@ Konkrete Syntax und AST erhalten dafür Regeln für Definition, Aufruf, Rückgab
 Funktionstypen.
 :::
 
+
+TODO: Beispiele: insb. Felder/Methoden; Zugriff auf Felder/Methoden vs. äussere Namen; konkrete Syntax; abstrakte Syntax
+
+
+
 # L-Fun: Funktionsdefinition, Rückgabe und Aufruf
 
 ::: notes
