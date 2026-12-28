@@ -36,119 +36,113 @@ TODO: Beispiele: insb. Felder/Methoden; Zugriff auf Felder/Methoden vs. äussere
 
 
 
-# L-Fun: Funktionsdefinition, Rückgabe und Aufruf
+# L-Class: Definition von Klassen
 
 ::: notes
-Mit L-Fun erweitern wir unser Lispy um Funktionen.
+Mit L-Class erweitern wir unser Lispy um Klassen.
 
-Wir unterscheiden zwei Arten von Funktionen: **Benutzerdefinierte Funktionen**
-werden in Lispy formuliert und müssen entsprechend in unserer Interpreter-Pipeline
-verarbeitet werden (Parsen, Prüfen, Interpretieren). Die **eingebauten Funktionen**
-(auch "*native*" oder "*builtin*" Funktionen genannt) werden dagegen in der
-Hostsprache des Interpreters (bei uns ist das Java) implementiert und stehen den
-Usern von Lispy zur Verfügung und können dort wie benutzerdefinierte Funktionen
-aufgerufen werden.
+Klassen gruppieren Daten ("Felder" oder "Attribute" genannt) und Funktionen auf diesen Daten ("Methoden" genannt). Felder und Methoden
+fasst man oft unter dem Namen "Member" zusammen.
 
-Mit dem Keyword `defn` können wir Funktionen definieren.
+In der Regel kommen noch Sichtbarkeiten hinzu, d.h. Felder und Methoden können beispielsweise "private" (von außerhalb nicht zugreifbar) sein oder "public"
+(entsprechend gekennzeichnete Member sind von außen zugreifbar). Bei uns ins Lispy (und in Mini-C++) wird alles "public" sein,
+weshalb wir in Lispy auf eine entsprechende Auszeichnung verzichten.
+
+
+Mit dem Keyword `defc` können wir Klassen definieren:
 :::
 
 ``` clojure
-(def a : int 10)
-
-(defn foo ((x:int)) : int
-    (+ x x)
-    (return (+ x a)))
-
-
-(foo 1)
+(defc Point
+    (def x : int)
+    (defn x () : int (return 11)))
 ```
 
 ::::: notes
-Über die Form `defn` definieren wir Funktionen. Diese haben einen Namen, eine Liste
-mit Parametern (ggf. leer) und einen Rückgabetyp, gefolgt von einer (nichtleeren)
-Folge von Statements. Mit der `return`-Form können wir ein Ergebnis zurückliefern.
-Dabei muss der Typ des Ausdrucks hinter `return` zum Rückgabetyp der Funktion
-passen. Ein `return` darf nur innerhalb einer Funktion vorkommen.
+Über die Form `defc` definieren wir Klassen mit einem Namen. Eine Klasse kann mehrere Felder und Methoden kapseln (muss aber nicht). Felder werden syntaktisch in
+Lispy über eine `VarDecl` ohne Initialisierungsausdruck modelliert. Für Methoden verwenden wir in Lispy die bereits vorhandenen Funktionsdefinitionen `FunDecl` noch einmal.  Spezielle Sichtbarkeitsbezeichner
+gibt es in Lispy nicht, alles ist von außen sichtbar und aufrufbar.
 
-Für den Aufruf verwenden wir die in Lisp übliche Semantik: Das erste Symbol in einer
-Liste wird als Funktion (oder Operator) interpretiert. D.h. `(foo 1)` ruft die
-Funktion `foo` mit dem Argument `1` auf.
+Felder können in Lispy nicht überladen werden, d.h. die Feldnamen müssen eindeutig sein.
+Methoden können in Lispy ebenfalls nicht überladen werden, d.h. die Funktionsnamen müssen ebenfalls eindeutig sein.
+Da zwischen Feldern und Methoden unterschieden wird, darf derselbe Name aber sowohl für ein Feld als auch für eine Methode
+verwendet werden.
 
-Funktionen können auch gar keine oder mehrere Parameter haben:
+Im Beispiel ist `Point` eine Klasse mit einem Feld `x` (Integer) und einer Methode `x()`, die keine Parameter hat und einen Integerwert
+zurückliefert.
 
-``` clojure
-(defn bar () : int
-    (return 42))
-
-(defn foo ((x:int) (y:int)) : int
-    (return (+ x y)))
-
-(bar)
-(foo 1 2)
-```
-
-Funktionen müssen auch nichts zurückliefern:
-
-``` clojure
-(defn wuppie ((x:int)) : void
-    42)
-
-(wuppie 1)
-```
-
-Die `42` ist eine `eform` (Expression), die als `ExprStmt` im AST auftaucht und
-damit das letzte (und zufällig einzige) Statement in der Funktion `wuppie()` ist.
-Danach endet die Funktion.
-
-::: important
-## Designentscheidung: Return und Rückgabetyp von Funktionen
-
-In Lispy wird geprüft, dass der Typ des Ausdrucks hinter dem `return` dem
-Rückgabetyp der Funktion entspricht.
-
-Bei Funktionen mit `void`-Rückgabetyp ist der Einsatz von `return` zwar möglich, ist
-aber eingeschränkt: Es muss ein Ausdruck angegeben werden, und dieser muss den Typ
-`void` haben. `void`-Funktionen sollten deshalb auf `return` verzichten und regulär
-mit dem Ende des Funktionskörpers enden.
-
-Genau betrachtet müsste der Typechecker für nicht-`void`-Funktionen noch mehr
-prüfen: Hier müsste prinzipiell für alle Kontrollflusswege durch die Funktion
-sichergestellt sein, dass diese irgendwann mit einem `return` enden. Diese Prüfung
-ist etwas komplexer, weshalb wir auf diese Prüfung in unserem Typechecker
-verzichten.
-:::
-
-::: tip
-## Begriffe: Parameter vs. Argumente
-
-Die Begriffe "Parameter" und "Argument" werden häufig synonym verwendet.
-
-Streng genommen bezeichnet ein Parameter eine lokale Variable im Kopf einer
-Funktion: in `(defn foo ((x:int)) : int ...)` ist `x` ein **Parameter**. Beim Aufruf
-werden dagegen Argumente übergeben: In `(foo 1)` ist der Ausdruck `1` ein
-**Argument**.
-
-(Wir werden noch sehen, dass beim Aufruf die Argumente ausgewertet und an die
-Parameter gebunden werden.)
-:::
 :::::
 
-# L-Fun: Eingebaute (native) Funktionen
+# L-Fun: Instanzen von Klassen erzeugen
 
 ::: notes
-Wir können unseren Usern im Interpreter vordefinierte Funktionen bereitstellen. In
-Lispy gibt es beispielsweise die Möglichkeit, einen Integer über `print()` auf der
-Konsole auszugeben:
+Klassen sind zunächst nur Strukturen mit Feldern und Methoden. Wir erzeugen Objekte und nutzen die Klassenstruktur als "Schablone",
+d.h. ein Objekt hat die in der Klasse angegebenen Felder und kennt die in der Klasse definierten Methoden.
 :::
 
 ``` clojure
-(print 42)      ;; print : int -> void
+(defc Point
+    (def x : int)
+    (defn x () : int (return 11)))
+
+
+(def p : Point)     ;; Variable vom Typ Point - Konstruktoraufruf
+(. p x)             ;; Zugriff auf das Feld x
+((. p x))           ;; Aufruf der Methode x()
 ```
 
 ::: notes
-Die Funktion `print : int -> void` ist eine im Interpreter eingebaute Funktion. Wir
-können diese in Lispy direkt nutzen.
+
+## Konstruktor: Defaultkonstruktor vom System
+
+Unsere Beispielklasse `Point` hat ein Feld `x` sowie eine Methode `x()`. Um eine Instanz dieser Klasse zu erzeugen,
+reicht es, eine Variable mit diesem Typ anzulegen. `p` ist eine Variable vom Typ `Point`. Dabei wird der parameterlose
+Defaultkonstruktor aufgerufen - dieser wird von unserem Laufzeitsystem bereitgestellt und
+initialisiert jedes Feld mit dem zum Typ passenden Defaultwert.
+
+::: tip
+So ähnlich funktioniert das in C++ auch:
+
+```c++
+Point p;
+```
+
+Dabei wird der Defaultkonstruktor für `Point` aufgerufen. Wenn `Point` selbst keinen parameterlosen Konstruktor definiert,
+initialisiert C++ alle Felder. Bei Klassentypen ist das der Aufruf des Defaultkonstruktors der jeweiligen Klasse, bei einfachen
+Typen ist der Wert für das Feld nicht spezifiziert.
+
+Es gibt in C++ noch viele weitere Formen, Konstruktoren aufzurufen. Zur Vereinfachung lassen wir es bei dieser
+einfachen Variante.
 :::
+
+::: important
+In Lispy gibt es kein `new` wie in Java oder anderen objektorientierten Sprachen. Mit `(def p : Point)` wird eine neue
+Instanz von `Point` angelegt (mit Defaultwerten).
+
+In C++ gibt es zwar ein `new`, und das ruft auf den jeweiligen Konstruktor auf. Aber es macht noch mehr: Es reserviert Speicher auf
+dem Heap (normalerweise leben die Objekte/Variablen auf dem Stack) und legt das neue Objekt dort an. Es kommt dann ein **Pointer**
+auf das Objekt zurück ... Wer von Java kommt: `new` ist ein "*falscher Freund*"!
+:::
+
+## Zugriff auf Felder und Methoden
+
+Jedes Objekt übernimmt die Struktur der Klasse. Es bekommt eine Liste mit Feldern, die in der Klasse deklariert sind, und es
+kennt die Methoden, wie sie in der Klasse deklariert sind.
+
+Für den Zugriff nutzt man den `.`-Operator:
+
+- `(. p x)` greift auf das Feld `x` im Objekt `p` zu
+- `((. p x))` ruft die parameterlose Methode `x` aus der Klasse `Point` auf dem Objekt `p` auf
+
+Objekte haben also die in der Klasse definierte Struktur. Gleichzeitig bilden sie eine Art Namensraum um die Felder
+und Methoden herum. Jedes Objekt bekommt seinen eigenen Satz an Feldern, während die Methoden nur einmal pro Klasse
+existieren müssen.
+
+Über Objekte kann man also komplexere Zustände modellieren.
+:::
+
+
+
 
 # L-Fun: Funktionen und Scopes
 
