@@ -53,7 +53,7 @@ Wir können hier (mit steigender Abstraktionsstufe) unterscheiden:
 
 # Compiler: Big Picture
 
-![](https://github.com/munificent/craftinginterpreters/blob/master/site/image/a-map-of-the-territory/mountain.png?raw=true){width="80%"}
+![](https://raw.githubusercontent.com/munificent/craftinginterpreters/refs/heads/main/site/image/a-map-of-the-territory/mountain.png){width="80%"}
 
 [[A Map of the Territory
 (mountain.png)](https://github.com/munificent/craftinginterpreters/blob/master/site/image/a-map-of-the-territory/mountain.png)
