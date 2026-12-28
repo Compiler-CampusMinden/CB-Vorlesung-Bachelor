@@ -4,6 +4,8 @@ title: "L-Class: Überblick, Syntax und AST"
 ---
 
 ::: tldr
+TODO: anpassen
+
 L-Fun erweitert Lispy um benutzerdefinierte Funktionen, Funktionsaufrufe und
 `return`. Eine Funktionsdefinition mit `defn` legt einen Namen, Parameter mit Typen,
 einen Rückgabetyp und einen Funktionskörper fest. Parameter bezeichnen lokale
@@ -27,11 +29,6 @@ wechselseitiger Rekursion. Eingebaute Funktionen wie `print()` werden in Java
 implementiert, können in Lispy aber wie andere Funktionen aufgerufen werden.
 Konkrete Syntax und AST erhalten dafür Regeln für Definition, Aufruf, Rückgabe und
 Funktionstypen.
-:::
-
-::: youtube
-Vorlesung \[[YT](https://youtu.be/8rKPTqos7ME)\],
-\[[HSBI](https://medienportal.hsbi.de/video/cb-l-fun-berblick-syntax-und-ast/5d9ebc34e9efecd9979b716795a9d908)\]
 :::
 
 # L-Fun: Funktionsdefinition, Rückgabe und Aufruf
@@ -993,26 +990,25 @@ Eingebaute Funktionen (builtins)](03-builtins.md) genauer an.
 :::
 
 # Wrap-up
+TODO: anpassen
 
 -   `defn`: Funktion mit Parametern, Rückgabetyp und Body
 -   `return` beendet Funktionsaufruf, liefert Wert zurück
 -   Aufruf: `(f a)` [-\> `f` ist ein Ausdruck, dessen Wert eine Funktion sein muss;
     `a` ist das übergebene Argument]{.notes}
 
-\smallskip
-
--   Aufruf erzeugt neue lokale Parameter- und Body-Bindungen
--   Closure behält den Bezug zum lexikalischen Definitionskontext
--   **Hoisting** macht Funktionsnamen im jeweiligen Scope vor ihrer Textstelle
-    bekannt
 
 ::: readings
+TODO: anpassen
+
 In [@Nystrom2021] kann man in Kapitel 10 "Functions" nachlesen. Auch die
 Darstellungen in [@Siek2023python] in Kapitel 8 "Functions" und Kapitel 9 "Lexically
 Scoped Functions" sind sehr hilfreich.
 :::
 
 ::: outcomes
+TODO: anpassen
+
 -   k2: Ich kann Parameter und Argumente sowie Funktionsdefinition und
     Funktionsaufruf voneinander unterscheiden.
 -   k2: Ich kann erklären, warum eine Closure auf den lexikalischen
@@ -1027,6 +1023,8 @@ Scoped Functions" sind sehr hilfreich.
 :::
 
 ::: challenges
+TODO: anpassen
+
 **Aufruf oder Definition?**
 
 Gegeben sei:

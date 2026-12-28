@@ -4,6 +4,8 @@ title: "L-Class: Laufzeit"
 ---
 
 ::: tldr
+TODO: anpassen
+
 Builtin-Funktionen wie `print` können in Lispy aufgerufen werden, obwohl ihre
 Definition nicht im Quelltext und damit nicht im AST steht. Trotzdem benötigen
 Nameresolver und Typechecker einen sichtbaren Namen und eine Funktionssignatur. Der
@@ -25,10 +27,6 @@ einfachen Variante haben Builtins keine Defaultparameter. Die deklarierte Signat
 ist ein Vertrag, den die native Implementierung einhalten muss.
 :::
 
-::: youtube
-Vorlesung \[[YT](https://youtu.be/oExiTkfcnKo)\],
-\[\[HSBI\](https://medienportal.hsbi.de/video/cb-l-fun-eingebaute-funktionen-builtins/a774236d2ce774d680037c634f15d8d9\]
-:::
 
 # Im Interpreter eingebaute Funktionen
 
@@ -493,35 +491,32 @@ public class SemaInfo {
 ```
 
 # Wrap-up
+TODO: anpassen
+
 
 -   **Repräsentation** über `BuiltinFunDef`
-
-\smallskip
-
 -   **Builtin-Aufruf im AST**: `CallExpr(VarExpr("print"), ...)`
     `\newline`{=tex}(ohne Funktionsdefinition im Quelltext!)
-
-\smallskip
-
 -   **Statische Analyse**: Künstliche `FunDecl` macht Name und Signatur im globalen
     Scope bekannt
 -   **Laufzeit**: `NativeFunVal` stellt Java-Implementierung im globalen Environment
     bereit
     -   `FunVal` führt Lispy-Code aus
     -   `NativeFunVal` verarbeitet ausgewertete Argumentwerte direkt
-
-\smallskip
-
 -   **Prelude:** Beide globale Einträge **vor Analyse und Ausführung** aus selber
     `BuiltinFunDef`
 
 ::: readings
+TODO: anpassen
+
 In [@Nystrom2021] kann man in Kapitel 10 "Functions" nachlesen. Auch die
 Darstellungen in [@Siek2023python] in Kapitel 8 "Functions" und Kapitel 9 "Lexically
 Scoped Functions" sind sehr hilfreich.
 :::
 
 ::: outcomes
+TODO: anpassen
+
 -   k2: Ich kann erklären, warum ein Builtin sowohl einen Eintrag im globalen Scope
     als auch einen Wert im globalen Environment benötigt.
 -   k2: Ich kann die Aufgaben von `BuiltinFunDef`, künstlicher `FunDecl` und
@@ -537,6 +532,8 @@ Scoped Functions" sind sehr hilfreich.
 :::
 
 ::: challenges
+TODO: anpassen
+
 **Wo fehlt `print()`?**
 
 Betrachten Sie die folgenden drei Varianten der oben gezeigten L-Fun-Pipeline:

@@ -4,6 +4,8 @@ title: "L-Class: Semantische Analyse"
 ---
 
 ::: tldr
+TODO: anpassen
+
 Mit L-Fun erhalten Funktionen im AST eine Deklaration, Parameter und einen
 Funktionskörper; Aufrufe enthalten einen Callee-Ausdruck und eine Liste von
 Argumentausdrücken.
@@ -31,10 +33,6 @@ Rückgabeausdrücke. Ausgelassene Argumente sind in dieser Modellierung nur bei 
 direkt erkennbaren Aufruf einer `FunDecl` zulässig.
 :::
 
-::: youtube
-Vorlesung \[[YT](https://youtu.be/NPKRsyRiwiE)\],
-\[[HSBI](https://medienportal.hsbi.de/video/cb-l-fun-benutzerdefinierte-funktionen/3f3dd6c214998394c502cb7ff32e82b0)\]
-:::
 
 # Funktionen: Von der Eingabe zum AST
 
@@ -776,6 +774,7 @@ sollte `UNIT` liefern (der Default für `void`).
 :::
 
 # Wrap-Up
+TODO: anpassen
 
 -   Interpretation von Funktionen:
     -   `FunVal`: Wert für Funktionen (Parameter, Körper, Definitions-Environment)
@@ -784,20 +783,18 @@ sollte `UNIT` liefern (der Default für `void`).
     -   `return`: Ergebniswert per `ReturnSignal` (Exception) [(und über `finally`
         wird das aufrufende Environment wieder hergestellt)]{.notes}
 
-\smallskip
-
--   Resolver-Scopes müssen die Environment-Kette des Interpreters spiegeln
--   Hoisting bindet Funktionsnamen vor Verarbeitung der Statements eines Scopes
--   Typechecker prüft Aufrufe und Rückgaben; Defaults nur bei direkt bekannter
-    `FunDecl`
 
 ::: readings
+TODO: anpassen
+
 In [@Nystrom2021] kann man in Kapitel 10 "Functions" nachlesen. Auch die
 Darstellungen in [@Siek2023python] in Kapitel 8 "Functions" und Kapitel 9 "Lexically
 Scoped Functions" sind sehr hilfreich.
 :::
 
 ::: outcomes
+TODO: anpassen
+
 -   k2: Ich kann erklären, warum eine Closure das Environment ihrer Definition und
     nicht das Environment ihres Aufrufs verwendet.
 -   k2: Ich kann erläutern, weshalb Parameter und Funktionskörper in diesem Entwurf
@@ -814,6 +811,8 @@ Scoped Functions" sind sehr hilfreich.
 :::
 
 ::: challenges
+TODO: anpassen
+
 **Closure: Definitions-Environment oder Aufruf-Environment**
 
 Betrachten Sie das folgende Programm:
