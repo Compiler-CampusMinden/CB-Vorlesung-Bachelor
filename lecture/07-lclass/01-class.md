@@ -32,7 +32,7 @@ Funktionstypen.
 :::
 
 
-TODO: Beispiele: insb. Felder/Methoden; Zugriff auf Felder/Methoden vs. äussere Namen; konkrete Syntax; abstrakte Syntax
+
 
 
 
