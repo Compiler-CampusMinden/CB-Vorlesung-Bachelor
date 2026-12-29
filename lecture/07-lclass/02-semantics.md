@@ -45,14 +45,13 @@ TODO: Sema: was ist eine Klasse (ClassDecl), This, MemberAccess (lesend: Expr, s
 :::::: columns
 ::: column
 ``` clojure
-(def a : int 10)
+(defc Point                             ;; ClassDecl("Point", [x], [m])
+    (def x : int)                       ;; VarDecl("x", "int")
+    (defn m () : int (return 11)))      ;; FunDecl("m", "int", (), BlockStmt(ReturnStmt(IntLiteral(11))))
 
-(defn foo ((x:int)) : int
-    (+ x x)
-    (return (+ x a)))
-
-
-(foo 1)
+(def p : Point)                         ;; VarDecl("p", ClassType("Point"))
+(. p x)                                 ;; MemberAccessExpr(VarExpr("p"), "x")
+((. p m))                               ;; CallExpr( MemberAccessExpr(VarExpr("p"), "m"), () )
 ```
 :::
 
@@ -60,6 +59,19 @@ TODO: Sema: was ist eine Klasse (ClassDecl), This, MemberAccess (lesend: Expr, s
 ::: notes
 Daraus ergibt sich nach dem Parsen dieser AST:
 :::
+
+TODO: "Diagramm" anpassen, dabei folgende Struktur nutzen:
+``` ebnf
+Expr   = IntLiteral(Int) | AddExpr(Expr, Expr) | SubExpr(Expr, Expr)
+Expr   = VarExpr(String)
+Stmt   = ExprStmt(Expr) | VarDecl(String, Type, Expr?) | BlockStmt([Stmt])
+Type   = IntType
+Expr   = CallExpr(Expr, [Expr])
+Stmt   = FunDecl(String, Type, [VarDecl], BlockStmt)
+Expr   = MemberAccessExpr(Expr, String) | ThisExpr()
+Stmt   = ClassDecl(String, [VarDecl], [FunDecl])
+Type   = ClassType(String)
+```
 
     +-- VarDecl("a", int, IntLiteral(10))
     +-- FunDecl("foo", int)
@@ -83,158 +95,233 @@ Daraus ergibt sich nach dem Parsen dieser AST:
 ::::::
 
 ::: notes
-Wir haben für Funktionen die Deklaration und den Aufruf gesehen. Diese müssen wir in
+Wir haben für Klassen die Deklaration und die Instantiierung sowie den Umgang mit den Members gesehen. Diese müssen wir in
 unsere Pipeline einbauen. Dabei gilt es einige Randbedingungen zu beachten:
 
--   Knoten im AST:
-    -   Funktionsdeklaration (Statement) als
-        `FunDecl(String name, Type type, List<VarDecl> params, BlockStmt body)` im
-        AST
-    -   `return` (Statement) als `ReturnStmt(Expr returnExpr)` im AST
-    -   Funktionsaufruf (Expression) erscheint als
-        `record CallExpr(Expr callee, List<Expr> args)` im AST
+-   Neue Knoten im AST:
+    -   Klassendeklaration (Statement) als
+        `ClassDecl(String name, List<VarDecl> fields, List<FunDecl> methods)`
+    -   `this` (Expression) als `ThisExpr()`
+    -   Memberzugriff (Expression) als `MemberAccessExpr(Expr receiver, String memberName)`
+    -   `(object ...)`-Form (Expression) erscheint als
+        `ObjExpr(ClassType klass, List<FieldInit> fields)`
+    -   Tupel für Name-/Ausdruck-Paare: `FieldInit(String fieldName, Expr value)` (weder Expression noch Statement)
 
 \smallskip
 
 -   Randbedingungen und Designentscheidungen
-    -   Parameterliste kann leer sein
-    -   Funktionsparameter können Ausdrücke für Defaultwerte haben
-    -   Funktionsaufruf mit weniger Argumenten als Parameter: Parameter von links
-        binden, restliche Parameter mit Defaultwerten
-    -   `return` darf nicht außerhalb von Funktionen auftreten
-    -   Der Wert des Ausdrucks hinter `return` muss zum Funktionsrückgabetyp passen
-    -   Mehrfachdefinition im selben Scope nicht erlaubt
-    -   Hoisting für Funktionen
-    -   Rekursive Funktionen müssen möglich sein
-    -   Funktionstyp: Funktionen können Funktionen (Closures) zurückliefern
-    -   Closures brauchen Zugriff auf den Definitionskontext
-    -   Aufruf über Funktionsvariablen: Defaultparameter wirkungslos
-    -   Funktionsdefinition: speichert Definitionskontext
-    -   Funktionsaufruf:
-        -   Auswertung des *Callee* (erster Ausdruck im `CallExpr`) im aktuellen
-            Kontext
-        -   Auswertung der Argumente (Liste mit Ausdrücken im `CallExpr`) im
-            Aufrufkontext
-        -   Parameter-Scope für Funktion anlegen, Parent: Definitions-Scope der
-            Funktion
-        -   Default-Parameter in Parameter-Scope auswerten und Liste der
-            Argumentwerte ergänzen
-        -   Ausgewerteten Argumentwerte den Parametern zuordnen (paarweises Binden
-            im Parameter-Scope)
-        -   Funktionskörper-Scope für Body anlegen, Parent: Parameter-Scope
-        -   Körper der Funktion im Funktionskörper-Scope auswerten
-    -   Native Funktionen wie `print()` sollen unterstützt werden -\> siehe [L-Fun:
-        Eingebaute Funktionen (builtins)](03-builtins.md)
+    -   Keine expliziten Sichtbarkeiten, alles "`public`"
+    -   Objekterzeugung durch Definition einer Variablen `(def var Point)` oder `ObjExpr`
+        -   Bereitstellung eines automatischen parameterlosen Defaultkonstruktor (belegt alle Felder mit ihren Defaultwerten für den jeweiligen Typ)
+        -  `ObjExpr` erzeugt neues Objekt mit angegebenen Initialisierungen:
+            -  Es muss mindestens eine Initialisierung (Name, Ausdruck) angegeben werden
+            -  Es darf keine mehrfachen Initialisierungen geben: `(object Point (y 2) (y 4))` wäre ein Fehler
+            - Die verwendeten Namen müssen zu Feldern in der Klasse passen
+            - Die Typen der Initialisierungsausdrücke müssen zu den Feldtypen passen
+    -   Membernamen müssen eindeutig sein
+        - Kein Überladen von Methoden
+        - Feldnamen und Methodennamen müssen sich unterscheiden
+    -   Keine Initialisierungsausdrücke für Felder
+    -   Felder dürfen nicht vom selben Typ wie die Klasse sein
+    -   Felder können einen Funktionstyp als Typ haben
+    -   Methoden können (wie Funktionen) Defaultparameter haben
+    -   Zugriff auf Member
+        - Von außen über den Dot-Operator `(. obj member)`
+        - Dabei kann `obj` ein beliebiger Ausdruck sein, der zu einem Objekt evaluieren muss
+        - Innerhalb von Methoden Memberzugriff nur qualifiziert mit `this`: `(. this member)`
+        -   Member werden **nicht lexikalisch aufgelöst**
+    -   Lexikalische Auflösung nicht-qualifizierter Namen in Methoden: Methodenbody, Parameterscope, `this`-Scope, Scope zur Definitionszeit der Klasse/Methode
+    -   `this` darf nur innerhalb von Methoden vorkommen
+    -   `(. p f)` liefert eine gebundene Methode zurück:
+        - Suche nach `f` in der Klasse von `p`
+        - Nach dem Finden der Methode in der Klasse `P` ein Kind-Scope von ihrem Closure-Scope angelegt
+        - Darin wird der  Name `this` an das jeweilige aufrufende Objekt gebunden.
+        - Diesen Kindscope nutzt man nun, um eine **neue** Funktion zu
+        definieren:
+            - Parameterliste und Liste der Statements im Body werden übernommen,
+            - als Closure-Scope wird der Kindscope mit dem `this` benutzt.
+    -   Übergabe von Objekten an Funktion und Rückgabe stets per Call-by-Value (tiefe Kopie)
+    -   Klassen können verschachtelt definiert werden, beispielsweise in einem lokalen Scope o.ä.
 
 \smallskip
 
 -   Interessant, aber hier nicht betrachtet:
-    -   Keine benannten Argumente
-    -   Ausdrücke für Defaultparameter können sich nicht auf andere Parameter
-        beziehen (Das ist ohnehin kein guter Programmier-Stil!)
-    -   Prüfen, dass alle Kontrollflusswege durch eine nicht-`void`-Funktion ein
-        passendes `return` haben
-    -   Keine Vorwärtsdeklaration (stattdessen Hoisting, s.o.)
-    -   Keine Tail-Call-Optimierung notwendig
-    -   Environments dürfen veränderlich sein (auch die "gefangenen" Environments
-        als Definitions-Scope)
+    -   Weitere Konstruktoren (Copy-Konstruktor, User-defined Ctors, ...)
+    -   Referenz- und Pointer-Typen
+    -   Speicherverwaltung
 :::
 
-# Interpretation einer Funktionsdeklaration
+# Namensauflösung einer Klassendeklaration
 
 ::: notes
-Für die Verarbeitung einer Funktionsdeklaration im Interpreter brauchen wir einen
-neuen Wert, der die Laufzeitrepräsentation einer Funktion ausdrückt: `FunVal`.
-Diesen Wert speichern wir unter dem Funktionsnamen im aktuellen Environment, und
-beim Aufruf müssen wir mit diesem Wert die Funktion ausführen können. Dazu brauchen
-wir die Liste der Parameter (inkl. ihres ggf. vorhandenen Ausdruck für den
-Defaultwert) sowie die Statements aus dem Funktionskörper. Außerdem brauchen wir das
-aktuelle Environment - in der Funktion (und auch den Defaultausdrücken der
-Parameter) kann es ja Bezüge auf die zum Definitionszeitpunkt sichtbaren Namen
-geben.
-
-In Vorgriff auf die [*builtin* Funktionen](03-builtins.md) legen wir ein gemeinsames
-Interface `Callable` an, welches ein `Value` ist.
-
-Außerdem brauchen wir zur Laufzeit noch einen Wert für den neuen Typ `void`. Auf
-Sprachebene liefert etwas vom Typ `void` keinen nutzbaren Wert; intern repräsentiert
-`UnitVal.UNIT` das abgeschlossene Ausführen einer `void`-Funktion.
+Der wichtigste neue Baustein ist die `ClassDecl`. Diesen binden wir im Nameresolver in `resolve(stmt)` als neuen Fall ein:
 :::
 
 ``` java
-public interface Callable extends Value {}
-public record FunVal(List<VarDecl> params, BlockStmt body, Env closureEnv)
-    implements Callable {}
+protected final Deque<Set<Stmt>> memberDeclContexts = new ArrayDeque<>();
 
-public enum UnitVal implements Value { UNIT }
-```
+@Override
+protected void resolve(Stmt stmt) {
+    sema.symbols.put(stmt, scope); // TODO -> to be deleted
 
-\bigskip
-\pause
-
-::: notes
-Nach dieser Vorarbeit ist das Interpretieren der `FunDecl` überraschend einfach: Ein
-`FunDecl`-AST-Knoten enthält die relevanten Daten wie Funktionsname, Parameterliste
-und Funktionskörper. (Den Rückgabetyp brauchen wir aktuell nicht im Interpreter.)
-Daraus erzeugen wir ein neues `FunVal` und halten dort auch die Referenz auf das
-aktuelle Environment fest - das ist das Definitions-Environment dieser Funktion. Das
-neue `FunVal` tragen wir unter dem Funktionsnamen im aktuellen Environment ein.
-:::
-
-``` java
-@Override protected void exec(Stmt stmt) {
     switch (stmt) {
-        case FunDecl(String name, Type type, List<VarDecl> params, BlockStmt body) ->
-            env.define(name, new FunVal(params, body, env));
+        case ClassDecl cls -> {
+            enterClassContext(cls); // member access needs qualified name in methods
+            scope.bind(cls.name(), cls);
 
-        // ...
+            // check for duplicate member names
+            beginScope();
+            hoistFunctions(cls.methods(), scope); // try to bind method in scope, avoid duplicates
+            cls.fields().forEach(this::resolve); // try to bind field in scope, avoid duplicates
+            endScope();
 
-        default -> super.exec(stmt);
+            // resolve remaining method structure: params and method body
+            beginScope();
+            scope.bind("this", cls); // "this" in a scope between enclosing and parameter scope
+            cls.methods().forEach(this::resolve);
+            endScope();
+
+            leaveClassContext();
+        }
+
+        default -> super.resolve(stmt);
     }
 }
 ```
 
 ::: notes
-**Anmerkung**: Für Hoisting werden wir diesen `case` später noch einmal
-überarbeiten.
+Wir binden zunächst den Deklarationsknoten im AST an den Klassennamen im aktuellen Scope.
+
+Um die Eindeutigkeit der Membernamen zu prüfen, greifen wir zu einem Trick: Wir verwenden einen Wegwerf-Scope und "hoisten"
+die Methoden darin und lösen anschließend die Felder über die bereits existierende `VarDecl`-Behandlung auf. Dabei werden die
+Methodennamen und die Feldnamen im aktuellen (Wegwerf-) Scope gebunden. Da Member später nicht lexikalisch aufgelöst werden, sondern immer nur
+über ihre Klassenstruktur, können wir diesen Scope deshalb entfernen. Aber der Wegwerf-Scope hat seine Pflicht getan: Namen dürfen wie immer
+nur einmal gebunden werden, d.h. doppelte Namen würden automatisch zu einer Fehlermeldung und zum Abbruch führen. Und für die Felder haben
+wir über die `VarDecl` dann auch bereits die Typen aufgelöst.
+
+Für das Auflösen der Methodenkörper legen wir einen neuen Kind-Scope unter dem aktuellen Scope (in dem auch die Klasse definiert ist) an: Hier binden
+wir `this` an die Klasse. Dann lösen wir jede Methode wie eine `FunDecl` auf. Später im Interpreter werden wir ebenso vorgehen, d.h. die jetzt berechneten Suchtiefen (lexikalische Auflösung) passen dann ...
+
+Wir müssen jetzt aber noch sicherstellen, dass innerhalb von Methoden keine Member unqualifiziert zugegriffen werden. Deshalb legen wir zu Beginn der Bearbeitung
+der `ClassDecl` ein neues Set an und legen alle Member dort ab. Da Klassen verschachtelt definiert werden dürfen, brauchen wir einen Stack, der oberste Eintrag gehört zur
+aktuellen Klasse:
+
+```java
+protected void enterClassContext(ClassDecl cls) {
+    Set<Stmt> members = Collections.newSetFromMap(new IdentityHashMap<>());
+    members.addAll(cls.fields());
+    members.addAll(cls.methods());
+    memberDeclContexts.push(members);
+}
+
+protected void leaveClassContext() {
+    memberDeclContexts.pop();
+}
+```
+
+Nach Beendigung der Bearbeitung holen wir den obersten Eintrag wieder vom Stack herunter.
+
+Die Prüfung, ob ein Member wie ein normaler Name genutzt (und gefunden) wurde, machen wir bei den Expressions.
+
 :::
 
-# Interpretation eines Funktionsaufrufs: Callee und Argumente
+# Namensauflösung der neuen Expressions
 
 ::: notes
-Wir erkennen einen Funktionsaufruf im AST an einem `CallExpr`-Knoten.
-
-Um den Aufruf zu interpretieren, müssen wir zuerst den *Callee* evaluieren, d.h. die
-erste Expression im aktuellen Kontext (Aufrufkontext) auswerten. Dies sollten ein
-`Callable` zurückliefern. Im Moment kennen wir nur `FunVal`, aber wir werden für
-native Funktionen noch ein weiteres `Callable` definieren, das `NativeFunVal`.
-
-Dann müssen wir alle Argumente ebenfalls im Aufrufkontext auswerten und die Liste
-der Werte festhalten.
-
-Wenn wir die tatsächliche Funktion über das `FunVal` kennen und die Liste der
-Argumentwerte haben, können wir `apply()` aufrufen. Hier passiert dann die
-eigentliche Interpretation der Funktion.
+Wir müssen für die drei neuen Expressions in `resolve(expr)` entsprechende Fälle anlegen:
 :::
 
 ``` java
-@Override protected Value eval(Expr expr) {
-    return switch (expr) {
-        case CallExpr(Expr callee, List<Expr> args) -> {
-            Value fn = eval(callee);
-            List<Value> as = args.stream().map(this::eval).toList();
-
-            yield switch (fn) {
-                case FunVal f -> apply(f, as);
-                case NativeFunVal nf -> nf.apply(as);
-                default -> throw new RuntimeException("function expected");
-            };
+@Override
+protected void resolve(Expr expr) {
+    switch (expr) {
+        case ObjExpr(ClassType klass, List<FieldInit> fields) -> {
+            resolve(klass);
+            fields.forEach(f -> resolve(f.value()));
         }
 
-        default -> super.eval(expr);
-    };
+        case ThisExpr e -> sema.thisDecls.put(e, scope.resolve("this"));
+
+        case MemberAccessExpr(Expr rec, String mem) ->
+            resolve(rec); // typechecker will take care of member
+
+        case VarExpr e -> {
+            super.resolve(e); // as before
+            enforceQualifiedAccess(e); // members must be accessed via 'this'
+        }
+
+        default -> super.resolve(expr);
+    }
 }
 ```
+
+::: notes
+Die `ObjExpr` besteht aus dem Klassentyp sowie einer Liste mit Name-/Initausdruck-Paaren. Wir lösen jedes dieser Elemente auf.
+
+Für jede `ThisExpr` muss lexikalisch gesucht werden. Da wir in den Methoden einen künstlichen Scope mit `this` angelegt hatten, sollten
+wir innerhalb von Methoden `this` in der passenden Höhe finden. Dies tragen wir analog zur `VarDecl` in einen Sidetable ein: Welche `ClassDecl` haben wir gefunden, und wieviele Schritte mussten wir nach oben gehen?
+
+Bei einer `MemberAccessExpr` haben wir als `Expr` den Ausdruck, der zum Objekt evaluieren muss. Das kann auch `ThisExpr` sein! Diesen Ausdruck lösen wir wie immer lexikalisch auf. Den Membernamen dagegen untersuchen wir nicht lexikalisch - hier muss die Auflösung über die Klassenstruktur erfolgen. Das erledigt der Typechecker.
+
+Die `VarExpr` hatten wir bereits in L-Var behandelt. Jetzt ergänzen wir noch die Prüfung für den qualifizierten Zugriff auf Member. Wann immer wir eine `VarExpr` untersuchen, beispielsweise ein `x` in einem Methodenkörper, laufen wir in den Fall für die `VarExpr` hinein. Wir lösen den Namen `x` lexikalisch auf (`super.resolve(e)`) und tragen das zugehörige Deklarationsobjekt im AST (plus die Suchtiefe) im `varDecls`-Sidetable (`sema.varDecls`) ein. Jetzt müssen wir eigentlich nur schauen, ob der Deklarationsknoten zu einer der Memberdeklarationen aus der aktuellen Klassen gehört und dann einen Fehler auslösen:
+
+```java
+protected void enforceQualifiedAccess(VarExpr e) {
+    // methods need qualified name to access members, i.e. "this->x" or "this->m()"
+    if (!memberDeclContexts.isEmpty() && memberDeclContexts.peek().contains(sema.varDecls.get(e).decl()))
+        throw new RuntimeException("member access must be qualified using 'this'");
+}
+```
+
+Wir müssen außerdem `resolve(type)` ergänzen: Der Name im `ClassType` muss lexikalisch aufgelöst werden, auch dieses Resolve-Ergebnis tragen wir in einem neuen Sidetable ein:
+
+```java
+@Override
+protected void resolve(Type type) {
+    if (type instanceof ClassType ct) sema.typeDecls.put(ct, scope.resolve(ct.name()));
+    else super.resolve(type);
+}
+```
+:::
+
+
+
+# Sidetable: neue Felder
+
+```java
+public class SemaInfo {
+
+    public Scope globalScope = new Scope();
+    public Env globalEnv = new Env();
+
+    public Map<VarExpr, LexicalResolution> varDecls = new IdentityHashMap<>();
+    public Map<ThisExpr, LexicalResolution> thisDecls = new IdentityHashMap<>();
+    public Map<ClassType, LexicalResolution> typeDecls = new IdentityHashMap<>();
+
+    public Map<MemberAccessExpr, Stmt> memberDecls = new IdentityHashMap<>();
+
+    public Map<ClassDecl, ClassVal> classValues = new IdentityHashMap<>();
+
+    // ...
+}
+```
+
+::: notes
+Wir hatten bereits für `VarExpr` die Auflösung festgehalten: Welche `VarDecl` gehört dazu, und wieviele Schritte muss man in der Scope-Hierarchie nach oben gehen?
+
+Nun brauchen wir das auch für `ThisExpr` und `ClassType`.
+
+Für den Typechecker und Interpreter ist es wichtig, für eine `MemberAccessExpr` festhalten zu können, wohin der Member-Name aufgelöst wurde (Deklarationsknoten im AST). Dann muss diese Auflösung nicht immer wieder vorgenommen werden. Dies wird
+normalerweise die `VarDecl` des Feldes oder die `FunDecl` einer Methode in einer Klasse sein. Der gefundene AST-Knoten reicht; eine Suchtiefe gibt es nicht, weil wir Member nicht lexikalisch auflösen.
+
+Der Interpreter kann in den meisten Fällen über `varDecls`, `thisDecls` und `typeDecls` das korrekte Environment berechnen und dort die gewünschte Information abrufen oder hinterlegen. Es gibt leider einige wenige Fälle, wo dies nicht klappt. Insbesondere brauchen wir eine Zuordnung von (im Interpreter) verarbeiteten `ClassDecl`-Knoten im AST zu den daraus erzeugten `ClassVal`-Werten im Environment. Dies werden wir noch in [L-Class: Laufzeit](03-runtime.md) genauer sehen.
+:::
+
+
+
+
+
+
 
 # Interpretation eines Funktionsaufrufs: apply()
 

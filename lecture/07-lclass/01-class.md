@@ -318,9 +318,9 @@ Damit dabei aber der Zugriff auf `this` im
 Methodenkörper klappt, müssen wir zur Laufzeit wissen, was `this` bedeutet: Es bezieht sich ja auf unser Objekt `p` bei
 `(. p f)` bzw. auf das Objekt `q` bei `(. q f) ...
 
-Dazu wird nach dem Finden der Methode in der Klasse `P` ein Kindscope von ihrem Closure-Scope angelegt. Darin wird der
-Name `this` an das jeweilige aufrufende Objekt gebunden. Diesen Kindscope nutzt man nun, um eine **neue** Funktion zu
-definieren: Parameterliste und Liste der Statements im Body werden übernommen, als Closure-Scope wird der Kindscope mit dem `this`
+Dazu wird nach dem Finden der Methode in der Klasse `P` ein Kind-Scope von ihrem Closure-Scope angelegt. Darin wird der
+Name `this` an das jeweilige aufrufende Objekt gebunden. Diesen Kind-Scope nutzt man nun, um eine **neue** Funktion zu
+definieren: Parameterliste und Liste der Statements im Body werden übernommen, als Closure-Scope wird der Kind-Scope mit dem `this`
 benutzt. Diese Funktion liefert man zurück und lässt dann die Maschinerie aus L-Fun ihren Job tun.
 
 `(. p f)` erzeugt also eine Funktion, deren Closure-Scope ein `this` enthält, welches auf `p` gebunden ist. Analog ist
