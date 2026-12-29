@@ -44,9 +44,15 @@ Mit L-Class erweitern wir unser Lispy um Klassen.
 Klassen gruppieren Daten ("Felder" oder "Attribute" genannt) und Funktionen auf diesen Daten ("Methoden" genannt). Felder und Methoden
 fasst man oft unter dem Namen "Member" zusammen.
 
-In der Regel kommen noch Sichtbarkeiten hinzu, d.h. Felder und Methoden können beispielsweise "private" (von außerhalb nicht zugreifbar) sein oder "public"
-(entsprechend gekennzeichnete Member sind von außen zugreifbar). Bei uns ins Lispy (und in Mini-C++) wird alles "public" sein,
-weshalb wir in Lispy auf eine entsprechende Auszeichnung verzichten.
+::: tip
+## Designentscheidung
+
+In der Regel kommen noch Sichtbarkeiten hinzu, d.h. Member können beispielsweise "private" (von außerhalb nicht zugreifbar) sein oder "public"
+(entsprechend gekennzeichnete Member sind von außen zugreifbar).
+
+Bei uns in Lispy (und in Mini-C++) wird **alles "public"** sein,
+weshalb wir in Lispy auf eine entsprechende Auszeichnung verzichten. Damit wird in der Toolchain einiges deutliche einfacher.
+:::
 
 
 Mit dem Keyword `defc` können wir Klassen definieren:
@@ -55,25 +61,62 @@ Mit dem Keyword `defc` können wir Klassen definieren:
 ``` clojure
 (defc Point
     (def x : int)
-    (defn x () : int (return 11)))
+    (defn m () : int (return 11)))
 ```
 
 ::::: notes
-Über die Form `defc` definieren wir Klassen mit einem Namen. Eine Klasse kann mehrere Felder und Methoden kapseln (muss aber nicht). Felder werden syntaktisch in
-Lispy über eine `VarDecl` ohne Initialisierungsausdruck modelliert. Für Methoden verwenden wir in Lispy die bereits vorhandenen Funktionsdefinitionen `FunDecl` noch einmal.  Spezielle Sichtbarkeitsbezeichner
+Über die Form `defc` definieren wir Klassen. Eine Klasse  hat einen Namen und kann mehrere Felder und Methoden kapseln (muss aber nicht). Felder werden syntaktisch in
+Lispy über eine `VarDecl` **ohne Initialisierungsausdruck** modelliert. Für Methoden verwenden wir in Lispy die bereits vorhandenen Funktionsdefinitionen `FunDecl` noch einmal.  Spezielle Sichtbarkeitsbezeichner
 gibt es in Lispy nicht, alles ist von außen sichtbar und aufrufbar.
 
-Felder können in Lispy nicht überladen werden, d.h. die Feldnamen müssen eindeutig sein.
-Methoden können in Lispy ebenfalls nicht überladen werden, d.h. die Funktionsnamen müssen ebenfalls eindeutig sein.
-Da zwischen Feldern und Methoden unterschieden wird, darf derselbe Name aber sowohl für ein Feld als auch für eine Methode
+Feldnamen müssen eindeutig sein.
+Methoden können in Lispy nicht überladen werden, d.h. die Funktionsnamen müssen ebenfalls eindeutig sein.
+Es wird zwischen Feldern und Methoden unterschieden, dennoch darf derselbe Name nicht sowohl für ein Feld als auch für eine Methode
 verwendet werden.
 
-Im Beispiel ist `Point` eine Klasse mit einem Feld `x` (Integer) und einer Methode `x()`, die keine Parameter hat und einen Integerwert
+Im Beispiel ist `Point` eine Klasse mit einem Feld `x` (Integer) und einer Methode `m()`, die keine Parameter hat und einen Integerwert
 zurückliefert.
 
+::: important
+
+## Designentscheidung
+
+In Lispy müssen Member eindeutig am Namen erkannt werden können. Es darf also keine doppelten Namen geben, d.h. insbesondere kein Überladen von Methoden, und es kann kein Feld mit dem gleichen Namen wie eine Methode (und umgekehrt) geben.
+
+Das erleichtert das Handling später deutlich ...
+
+
+## Designentscheidung
+
+In Lispy (und in Mini-C++) verzichten wir auf Initialisierungsausdrücke für Felder.
+
+Dadurch ist die Initialisierung etwas umständlicher: In Lispy muss man die `(object ...)`-Form bei der Objekterzeugung nutzen. In Mini-C++ existiert Zuweisung und man kann die Felder nach der
+Objekterzeugung einzeln nach Wunsch zuweisen.
+
+Aber es erspart auch einiges Kopfzerbrechen, in welchem Scope ein Initialisierungsausdruck nun ausgewertet werden muss. Vor allem später in L-Inherit, wo wir auch Felder der Basisklasse über Vererbung berücksichtigen müssen.
+
+
+
+## Designentscheidung
+
+In Lispy (und in Mini-C++) dürfen Felder nicht den Typ der Klasse haben, in der sie definiert werden.
+
+Wir haben nur den (impliziten) Defaultkonstruktor, der für jeden Typ den Defaultwert berechnet. Wenn das für ein Feld mit dem Klassentyp passieren würde,
+würden wir in eine Endlosschleife geraten:
+
+
+``` clojure
+(defc Point
+    (def x : Point))
+```
+
+Wenn hier für `x` der Defaultwert berechnet wird, muss ein `Point` erzeugt werden. Dazu muss dort ein `x` initialisiert werden, was einen `Point` braucht ...
+
+Deshalb verbieten wir das in unserer Sprache. Der Typchecker muss das später prüfen (dafür sparen wir uns das Hantieren mit der Rekursion).
+:::
 :::::
 
-# L-Fun: Instanzen von Klassen erzeugen
+# L-Class: Instanzen von Klassen erzeugen (Konstruktoraufruf)
 
 ::: notes
 Klassen sind zunächst nur Strukturen mit Feldern und Methoden. Wir erzeugen Objekte und nutzen die Klassenstruktur als "Schablone",
@@ -83,45 +126,45 @@ d.h. ein Objekt hat die in der Klasse angegebenen Felder und kennt die in der Kl
 ``` clojure
 (defc Point
     (def x : int)
-    (defn x () : int (return 11)))
+    (defn m () : int (return 11)))
 
 
 (def p : Point)     ;; Variable vom Typ Point - Konstruktoraufruf
 (. p x)             ;; Zugriff auf das Feld x
-((. p x))           ;; Aufruf der Methode x()
+((. p m))           ;; Aufruf der Methode m()
 ```
 
 ::: notes
 
-## Konstruktor: Defaultkonstruktor vom System
+## Konstruktor: Defaultkonstruktor vom System (Interpreter)
 
-Unsere Beispielklasse `Point` hat ein Feld `x` sowie eine Methode `x()`. Um eine Instanz dieser Klasse zu erzeugen,
-reicht es, eine Variable mit diesem Typ anzulegen. `p` ist eine Variable vom Typ `Point`. Dabei wird der parameterlose
-Defaultkonstruktor aufgerufen - dieser wird von unserem Laufzeitsystem bereitgestellt und
+Unsere Beispielklasse `Point` hat ein Feld `x` sowie eine Methode `m()`. Um eine Instanz dieser Klasse zu erzeugen,
+reicht es, eine Variable mit diesem Typ anzulegen: `p` ist eine Variable vom Typ `Point`. Dabei wird der **parameterlose
+Defaultkonstruktor** aufgerufen - dieser wird **automatisch** von unserem **Laufzeitsystem (Interpreter) bereitgestellt** und
 initialisiert jedes Feld mit dem zum Typ passenden Defaultwert.
 
 ::: tip
-So ähnlich funktioniert das in C++ auch:
+So ähnlich funktioniert das im echten C++ auch:
 
 ```c++
 Point p;
 ```
 
 Dabei wird der Defaultkonstruktor für `Point` aufgerufen. Wenn `Point` selbst keinen parameterlosen Konstruktor definiert,
-initialisiert C++ alle Felder. Bei Klassentypen ist das der Aufruf des Defaultkonstruktors der jeweiligen Klasse, bei einfachen
+initialisiert C++ alle Felder. Bei Klassentypen geschieht das über den Aufruf des Defaultkonstruktors der jeweiligen Klasse, bei einfachen
 Typen ist der Wert für das Feld nicht spezifiziert.
 
-Es gibt in C++ noch viele weitere Formen, Konstruktoren aufzurufen. Zur Vereinfachung lassen wir es bei dieser
+Es gibt in C++ noch viele weitere Formen, Konstruktoren zu definieren und aufzurufen. Zur Vereinfachung lassen wir es in Mini-C++ bei dieser
 einfachen Variante.
 :::
 
 ::: important
 In Lispy gibt es kein `new` wie in Java oder anderen objektorientierten Sprachen. Mit `(def p : Point)` wird eine neue
-Instanz von `Point` angelegt (mit Defaultwerten).
+Instanz von `Point` angelegt (mit Defaultwerten). Für andere Initialisierungen haben wir in Lispy die `(object ...)`-Form (s.u.).
 
-In C++ gibt es zwar ein `new`, und das ruft auf den jeweiligen Konstruktor auf. Aber es macht noch mehr: Es reserviert Speicher auf
+In C++ gibt es zwar ein `new`, und das ruft auch den jeweiligen Konstruktor auf. Aber es macht noch **mehr**: Es reserviert Speicher auf
 dem Heap (normalerweise leben die Objekte/Variablen auf dem Stack) und legt das neue Objekt dort an. Es kommt dann ein **Pointer**
-auf das Objekt zurück ... Wer von Java kommt: `new` ist ein "*falscher Freund*"!
+auf das Objekt zurück ... Wer von Java kommt: `new` ist hier ein "*falscher Freund*"!
 :::
 
 ## Zugriff auf Felder und Methoden
@@ -132,144 +175,169 @@ kennt die Methoden, wie sie in der Klasse deklariert sind.
 Für den Zugriff nutzt man den `.`-Operator:
 
 - `(. p x)` greift auf das Feld `x` im Objekt `p` zu
-- `((. p x))` ruft die parameterlose Methode `x` aus der Klasse `Point` auf dem Objekt `p` auf
+- `((. p m))` ruft die parameterlose Methode `m` aus der Klasse `Point` auf dem Objekt `p` auf
 
-Objekte haben also die in der Klasse definierte Struktur. Gleichzeitig bilden sie eine Art Namensraum um die Felder
+Objekte haben also die in der Klasse definierte Struktur (Felder) und API (Methoden). Gleichzeitig bilden sie eine Art Namensraum um die Felder
 und Methoden herum. Jedes Objekt bekommt seinen eigenen Satz an Feldern, während die Methoden nur einmal pro Klasse
 existieren müssen.
 
 Über Objekte kann man also komplexere Zustände modellieren.
+
+::: tip
+In C++ wären das `p.x` bzw. `p.m()`.
+:::
 :::
 
 
-
-
-# L-Fun: Funktionen und Scopes
+# L-Class: Zugriff auf Member in Methoden und äußere Namen
 
 ::: notes
-Funktionskörper bilden einen eigenen lokalen Scope:
+Klassen bilden ihren eigenen Namensraum mit eigenen Regeln für die Namensauflösung. Dies wird insbesondere bei L-Inherit (Vererbung) eine wichtige Rolle spielen.
+
+Deshalb werden **Member nicht lexikalisch** aufgelöst.
 :::
 
 ``` clojure
-(def x : int 10)
+(def y : int 9)
 
-(defn foo () : int
-    (return (+ x 1)))               ;; global x
+(defc Point
+    (def x : int)
+    (def y : int)
+    (defn sum () : int
+        (return (+ (. this x) y))))
+
+(def p : Point)
+((. p sum))
+```
+
+::: notes
+Für den Zugriff auf Member **innerhalb** von Methoden gibt es das Keyword `this`. Damit wird  das **eigene Objekt** referenziert, d.h. zum Zugriff
+auf ein Feld `x` braucht man entsprechend `(. this x)`. Das funktioniert analog auch mit Methoden. Den Zugriff über das spezielle Keyword `this`
+nennt man auch "qualifiziert".
+
+Nicht qualifizierte Namen, etwa das `y` in der Methode `sum()`, wird normal lexikalisch aufgelöst. Hier wird also **nicht** das Feld `y` gefunden,
+sondern nach einem Namen `y` im umgebenden Scope gesucht.
+
+Die Verwendung von `this` außerhalb von Methodenkörpern macht keinen Sinn und muss vom Typechecker geprüft werden.
+
+::: tip
+## Designentscheidung
+
+In Sprachen wie Java und C++ gibt es ebenfalls das `this`, mit unterschiedlicher Syntax: Java hat `this.x`, in C++ wäre es `this->x`. Damit greift man
+wie in Lispy und Mini-C++ auf die Member der Klasse zu.
+
+Allerdings gibt es komplexere Auflöseregeln: Für unqualifizierte Namen in Methodenkörpern wird oft zunächst lokal im Methodenkörper gesucht, dann in der Klasse und erst dann
+im Definitionsscope der Klasse (und ggf. weiter aufwärts in der Scope-Hierarchie).
+
+Wir sparen in Lispy und Mini-C++ diese Unterscheidung und machen uns damit das Tooling einfacher: In einer Methode bedeutet
+
+- `x`: Zugriff auf eine Variable `x`. Diese muss entweder lokal in der Methode oder im Scope, in dem die Klasse definiert wurde (und ggf. aufwärts in der Scope-Hierarchie), sichtbar sein. Kein Zugriff auf Feld gleichen Names (sofern existent).
+- `(m)`: Aufruf einer Funktion `m()`. Diese muss entweder lokal in der Methode oder im Scope, in dem die Klasse definiert wurde (und ggf. aufwärts in der Scope-Hierarchie), sichtbar sein.  Kein Aufruf einer Methode gleichen Names (sofern existent).
+- `(. this x)`: Zugriff auf das Feld `x` der Klasse
+- `((. this m))` Aufruf der Methode `m()` der Klasse
+:::
+:::
 
 
-(defn bar () : int
-    (def x : int 100)
-    (return (+ x 1)))               ;; local x (shadowing global x)
+# L-Class: Initialisieren von Objekten
 
+::: notes
+Der Defaultkonstruktor im Interpreter weist jedem Feld einen Defaultwert zu, der für den jeweiligen Typ definiert wurde. Bei `int`-Feldern wäre dies beispielsweise der Wert `0`.
+Das ist nicht besonders praktisch, weil Lispy keine Zuweisung kennt und man entsprechend Objekte nach ihrer Konstruktion nicht mehr verändern kann.
 
-(defn wuppie ((x:int)) : int        ;; parameter x (shadowing global x)
-    (def x : int 100)
-    (return (+ x 1)))               ;; local x (shadowing local x)
+Hier kommt die `(object ...)`-Form ins Spiel.
+:::
 
-(wuppie 3)                          ;; 101
+``` clojure
+(defc Point
+    (def x : int)
+    (def y : int)
+    (defn sum () : int
+        (return (+ (. this x) (. this y)))))
+
+(def p : Point (object Point (x 10) (y 2)))
+((. p sum))
+
+(+
+    (. (object Point (y 2))   y)
+    (. (object Point (x 10))  y))
 ```
 
 :::: notes
-Wie bereits in L-Var beim `let`-Statement kann man Funktionen als lokalen Scope
-betrachten: Der Funktionskörper bildet einen neuen lokalen Scope, in dem die
-Anweisungen der Funktion ausgeführt werden. Wir können also aus dem Funktionskörper
-heraus die Variablen im umgebenden Scope "sehen" und auch mit neuen lokalen
-Variablen verdecken. Der Eltern-Scope bei der Ausführung einer Funktion ist aber
-nicht der aktuelle Scope, sondern der Scope, in dem die Funktion definiert wurde
-("Definitions-Scope"). Diesen muss man entsprechend bei der Definition einer
-Funktion speichern.
+In Lispy erzeugt die `(object ...)`-Form das angegebene Objekt und initialisiert die angegebenen Felder mit den jeweiligen Ausdrücken.
+Es müssen nicht alle Felder angegeben werden, die fehlenden Felder werden bei der Objekterzeugung mit ihrem Defaultwert initialisiert.
+Die `(object ...)`-Form ist eine Expression und kann damit an der Position des Initialisierungsausdrucks bei der Variablendefinition verwendet werden, oder direkt
+in komplexeren Ausdrücken oder als Defaultwert für Funktionsparameter.
 
-Zwischen dem umgebenden Scope und dem Scope für den Funktionskörper verbirgt sich in
-Lispy noch ein weiterer lokaler Scope, in dem die Parameter einer Funktion gebunden
-werden. Wir haben also bei der Ausführung
-`definition scope <- parameter scope <- function body scope`.
+Es gibt folgende Rahmenbedingungen:
 
-Im Fall von `wuppie()` haben wir dreimal `x` definiert: einmal im globalen Scope,
-einmal als Funktionsparameter, und ein drittes Mal als lokale Variable im
-Funktionskörper. Durch die Konstruktion der Scopes (globaler Scope, darunter
-Parameter-Scope, darunter Body-Scope der Funktion) ist das in Lispy erlaubt; der
-Parameter-Name `x` verdeckt die Variable `x` im globalen Scope und die lokale
-Definition von `x` im Body-Scope verdeckt den Parameter `x` im umgebenden
-Parameter-Scope.
+- Es muss mindestens eine Initialisierung (Name, Ausdruck) angegeben werden
+- Es darf keine mehrfachen Initialisierungen geben: `(object Point (y 2) (y 4))` wäre ein Fehler
+- Die verwendeten Namen müssen zu Feldern in der Klasse passen
+- Die Typen der Initialisierungsausdrücke müssen zu den Feldtypen passen
 
-**Vorsicht**: Eine echte Mehrfachdefinition ist aber immer noch nicht erlaubt: `x`
-dürfte weder im globalen Scope erneut definiert werden, noch dürfte ein zweiter
-Parameter diesen Namen tragen, noch dürfte es im Funktions-Scope eine weitere
-Definition von `x` geben. (Eine weitere Verschachtelung mit `let` und darin neuen
-lokalen `x` wäre natürlich erlaubt.)
-
-::: tip
-## Unterscheidung Scope vs. Environment (vs. Symboltabelle)
-
-Ein *Scope* bezeichnet in Programmiersprachen einen **Sichtbarkeitsbereich**.
-
-Wir unterscheiden zwischen der **statischen Analyse** (in der semantischen Analyse:
-Nameresolver, Typechecker) und der **dynamischen Analyse** (in der Runtime:
-Interpreter).
-
-In der semantischen Analyse wollen wir Namen auflösen und Typen prüfen, und wir
-laufen nur einmal über den Programmtext und interessieren uns nicht für Werte oder
-Verzweigungen. Wir haben die Beziehung zwischen Namen und ihrer Definition und den
-Sichtbarkeitsbereichen mit verschachtelten **Symboltabellen** modelliert und dazu
-die Klasse `Scope` benutzt.
-
-Im Interpreter gehen wir unter Umständen immer wieder über verschiedene Stellen im
-Programmtext (etwa bei Schleifen), und wir führen bei einem `if`/`else` nur noch die
-Zweige aus, die durch den Wert der Bedingung bezeichnet werden. Wir haben immer noch
-das Konzept der Sichtbarkeitsbereiche (Scopes), aber wir interessieren uns hier für
-die Werte, die einem Namen zugeordnet sind. Hierzu haben wir die verschachtelten
-Scopes als **Environment** mit der Klasse `Env` modelliert.
-
-Beide Strukturen bilden dieselbe lexikalische Verschachtelung ab, haben aber
-unterschiedliche Lebensdauern. Beispielsweise legen wir in der semantischen Analyse
-die Scopes für Parameter und Funktionskörper nur einmal an pro Funktion, während das
-im Interpreter für jeden Aufruf immer wieder neu passiert.
-
-Wir werden dem allgemeinen Sprachgebrauch folgen und hier die Begriffe "Scope" und
-"Environment" synonym verwenden, so lange eindeutig ist, was gemeint ist (vgl. die
-Diskussion in [L-Var: Environments](../04-lvar/03-environments.md)).
-:::
 ::::
 
-# L-Fun: Rekursive Funktion
+# L-Class: Gebundene Methoden
 
 ::: notes
-Funktionen können sich rekursiv aufrufen:
+Eine Klasse definiert die Struktur: Welche Felder werden gruppiert, welche Methoden gibt es? Ein Objekt vom Typ der Klasse
+bekommt eine Kopie der Felder, damit es seinen eigenen Zustand verwalten kann (Klassen-Felder kennen Lispy und Mini-C++ nicht).
+
+Die Methoden braucht man aber nicht pro Objekt kopieren, es reicht, wenn diese einmal pro Klasse vorhanden sind. Beim Aufruf
+wird eine "bound method" (gebundene Methode) erzeugt: Dazu legt man unterhalb des Closure-Scope der Methode einen neuen Scope an und bindet dort `this` an das Objekt. Dann definiert man
+eine neue Funktion mit Parameterliste und Body der ursprünglichen Methode und als Closure-Scope den eben erzeugten `this`-Scope und liefert diese zurück ... Bei der Ausführung dieser gebundenen Methode wird dann jeder Zugriff auf `this` in der Funktion auf das Objekt umgelenkt.
 :::
 
 ``` clojure
-(defn fact ((n : int)) : int
-    (if (== n 0)
-        (return 1)
-        (else (return (* n (fact (- n 1)))))))
+(defc Point
+    (def x : int)
+    (defn f () : int (return (. this x))))
 
+(def p : Point (object Point (x 7)))
+(def foo : (() -> int) (. p f))         ;; foo: bound method for f in p
 
-(fact 3)
+(def q : Point (object Point (x 42)))
+(def bar : (() -> int) (. q f))         ;; bar: bound method for f in q
+
+(+ (foo) (bar))                         ;; (foo) == ((. p f)), (bar) == ((. q f))
 ```
 
 ::::: notes
-Für lexikalisches Scoping und Closures muss der Parameter-Scope eines Aufrufs am
-gespeicherten Definitions-Environment der aufgerufenen Funktion hängen. Die Aufrufe
-bilden zwar eine zeitliche Aufrufkette, aber nicht notwendigerweise eine
-entsprechende Kette von Eltern-Environments. Das gilt auch für `fact`: Jeder
-rekursive Aufruf erhält eigene lokale Environments, deren äußerer Bezug auf das
-Definitions-Environment von `fact` zurückgeht.
+Die Klasse `P` hat das Feld `x` und die Methode `f()`.
 
-Für jeden Aufruf werden die lokalen Scopes (Environments) für die Parameter und den
-Funktionskörper neu angelegt, sie werden Kind-Scopes des zum Zeitpunkt der
-Definition der Funktion gültigen Scopes. Für `fact()` wäre dies das globale
-Environment, d.h. für den Aufruf wird das globale Environment der Eltern-Scope für
-das neue lokale Environment zum Binden der Parameter. Dann wird ein weiteres lokales
-Environment für den Funktionskörper angelegt, dessen Eltern-Environment der
-Parameter-Scope ist.
+Bei der Erzeugung von `p` wird die Feldliste kopiert und in `p` das `x` mit dem Wert `7` initialisiert. Analog
+für `q`, hier bekommt das lokale `x` den Wert `42`.
 
-Erst bei Abschluss der Rekursion bauen sich diese Environments wieder ab -
-entsprechend muss man hier auf eine wirksame Abbruchbedingung achten.
+Die Objekte brauchen aber keine Kopie der Methoden! Es reicht, wenn sie ihre Klasse kennen. Für den Methodenzugriff
+`(. p f)` schaut man in der Klasse von `p`, also `P`, nach und sucht dort nach der Methode `f()`. Wir kennen seit L-Fun
+die Interpretation von Funktionen - und Methoden sind zunächst nichts anderes als einfache Funktionen. D.h. wir können
+die gefundene Methode dann im wesentlichen so interpretieren, wie wir es in L-Fun gewohnt sind.
+
+Damit dabei aber der Zugriff auf `this` im
+Methodenkörper klappt, müssen wir zur Laufzeit wissen, was `this` bedeutet: Es bezieht sich ja auf unser Objekt `p` bei
+`(. p f)` bzw. auf das Objekt `q` bei `(. q f) ...
+
+Dazu wird nach dem Finden der Methode in der Klasse `P` ein Kindscope von ihrem Closure-Scope angelegt. Darin wird der
+Name `this` an das jeweilige aufrufende Objekt gebunden. Diesen Kindscope nutzt man nun, um eine **neue** Funktion zu
+definieren: Parameterliste und Liste der Statements im Body werden übernommen, als Closure-Scope wird der Kindscope mit dem `this`
+benutzt. Diese Funktion liefert man zurück und lässt dann die Maschinerie aus L-Fun ihren Job tun.
+
+`(. p f)` erzeugt also eine Funktion, deren Closure-Scope ein `this` enthält, welches auf `p` gebunden ist. Analog ist
+`(. q f)` eine **andere** Funktion, deren Closure-Scope ein `this` enthält, welches auf `q` gebunden ist. Beide Funktionen
+nennen wir deshalb "gebundene Methoden", und sie haben die gleiche Parameter- und Statement-Listen der ursprünglichen Methode (als Kopie).
+
+Wenn bei der Ausführung der gebundenen Methoden als normale Funktion das `(. this x)` auftaucht, wird zunächst lokal im Body-Scope,
+dann im Parameter-Scope und schließlich im neuen Scope darüber (dem `this`-Scope) nach `this` gesucht und dort gefunden. Damit hat
+man das jeweilige aufrufende Objekt, und kann dort in diesem Objekt das Feld `x` nachschlagen.
+
+Damit kann man die gebundenen Methoden nahezu beliebig in Lispy herumreichen und zu einer späteren Zeit aufrufen. (**In C++ geht das leider nicht.**)
+Beispielsweise wurden oben zwei Variablen `foo` und `bar` definiert und als Werte wurden die gebundenen Methoden zugewiesen. Damit kann man
+beide Variablen aufrufen und hat in der Wirkung den bei `(foo)` den Methodenaufruf `(. p f)`und bei `(bar)` den Aufruf von `(. q f)`.
 
 ::: tip
-Für den Aufruf `(fact 3)` kann man sich die Aufrufe so vorstellen:
+TODO: Diagramm anpassen: Environments zeigen mit Klassendefinition und Variablen, Scopes der Methoden und gebundenen Methoden, Aufruf
 
-    Aufrufkette: zeitliche Verschachtelung
 
     +-------------------------+
     | fact(3)                 |
@@ -336,375 +404,55 @@ Bei den Environment-Referenzen haben wir eine lexikalische Verschachtelung:
              | Scope     |    | Scope     |    | Scope     |     | Scope     |
              +-----------+    +-----------+    +-----------+     +-----------+
 
-Jeder Parameter-Scope verweist auf das **Definitions-Environment der Funktion**,
-hier also auf das globale Environment. Der jeweilige Funktionskörper-Scope ist ein
-Kind des zugehörigen Parameter-Scopes. Die zeitliche Aufrufkette erzeugt daher keine
-entsprechende Kette von Eltern-Environments.
+
 :::
 
-::: tip
-## Exkurs: Tail Recursion (Endrekursion)
-
-Ein rekursiver Aufruf steht in einer **Endposition** (*tail position*), wenn die
-Funktion nach der Rückkehr aus diesem Aufruf nichts mehr berechnen muss, sondern
-dessen Ergebnis direkt zurückgibt. Betrachten wir beispielsweise die Fakultät weiter
-oben: In `(* n (fact (- n 1)))` müssen wir nach dem rekursiven Aufruf noch mit `n`
-multiplizieren. Dieser Aufruf steht also **nicht** in Endposition.
-
-Anders ist es bei `sumto()`: Im rekursiven Zweig wird das bisherige Teilergebnis
-zuerst berechnet und als Argument an den nächsten Aufruf übergeben. Dessen Ergebnis
-geben wir mit `(return (sumto ...))` direkt zurück. Der rekursive Aufruf steht damit
-in Endposition; die Funktion ist **endrekursiv** (*tail-recursive*).
-
-Warum ist das interessant? Normalerweise braucht jeder Funktionsaufruf einen eigenen
-Aufrufkontext. Bei einer endrekursiven Funktion könnte eine passende Implementierung
-stattdessen den aktuellen Aufrufkontext für den nächsten Aufruf wiederverwenden: Aus
-der Rekursion wird dann intern gewissermaßen eine Schleife. Das nennt man
-**Endrekursionsoptimierung** (*tail-call optimization*). Auch dabei müssen die
-Bindungen der Parameter für den nächsten Aufruf natürlich die neuen Werte erhalten.
-Ohne Tail-Call-Optimierung würden Java-Aufrufstack und
-Interpreter-Ausführungskontext mit jeder Rekursion weiter wachsen.
-
-Endrekursion ist zunächst nur eine Eigenschaft des Programms; daraus folgt noch
-nicht, dass unser Interpreter diese Optimierung tatsächlich durchführt. Java
-garantiert keine Tail-Call-Optimierung, und unser in Java implementierter
-Interpreter nutzt für die Ausführung weiterhin normale Funktionsaufrufe. Wir könnten
-eine Endrekursionsoptimierung selbst einbauen, werden das in diesem Semester aber
-nicht tun, um den Scope nicht zu sprengen.
-:::
 :::::
 
-# L-Fun: Beispiel While-Schleife mit rekursiven Funktionen
+# L-Class: Kombination von Funktionen und Klassen
 
 ::: notes
-Wir haben in Lispy keine Zuweisung. Entsprechend hatten wir auch keine klassischen
-Schleifen modelliert, da wir hier eine in irgendeiner Form modifizierbare Bedingung
-(beispielsweise eine schreibbare Variable oder Nebeneffekte) brauchen, und wir
-hatten uns mit dem `times`-Konzept beholfen. Dort hat der Interpreter einen
-angegebenen Namen pro Durchlauf an den vom Interpreter verwalteten Zähler gebunden.
-
-Mit rekursiven Funktionen können wir nun die Funktionalität einer `while`-Schleife
-modellieren:
+Damit lassen sich in Lispy "wilde" Sachen anstellen:
 :::
 
 ``` clojure
-(defn countdown ((n:int)) : void
-    (if (< n 1)
-        (print 42)
-        (else
-            (print n)
-            (countdown (- n 1)))))
+(defc Point
+    (def x : (() -> int))
+    (defn f () : (() -> int) (return (. this x))))
 
-(countdown 5)
-```
+(defn wuppie () : int
+    (return 42))
 
-\bigskip
+(def p : Point (object Point (x wuppie)))
 
-``` clojure
-(defn sumto ((n:int) (acc:int)) : int
-    (if (< n 1)
-        (return acc)
-        (else
-            (return (sumto (- n 1) (+ acc n))))))
+;; (. p x)      ;; wuppie
+;; (. p f)      ;; bound method
+;; ((. p f))    ;; wuppie
+;; (((. p f)))  ;; 42
 
-(sumto 5 0)
+
+(def foo : (() -> (() -> int)) (. p f))
+((foo))  ;; 42
 ```
 
 ::: notes
-## Einfacher rekursiver Aufruf
+Felder können in Lispy auch einen Funktionstyp haben! `x` in `Point` ist vom Typ einer parameterlosen Funktion, die einen Integer zurückliefert.
+Die Methode `f()` in `Point` liefert eine solche Funktion zurück, indem es per `this` den Wert des Feldes `x` zurückgibt.
 
-In `countdown()` rufen wir uns mit dem dekrementierten Argument neu auf, bis das
-Argument den Wert 0 erreicht. Bei einem Aufruf mit dem Wert 5 entspricht das
-ungefähr der folgenden `while`-Schleife in C++:
+Entsprechend kann man in Lispy bei der Objekterzeugung mit `object` auch eine normale Funktion `wuppie()` als Initialisierung
+für das Feld `x` wählen.
 
-``` cpp
-int i = 5;
-while (i > 0) {
-    print(i);
-    i = i - 1;
-}
-print(42);
-```
+Interessant sind jetzt die unterschiedlichen Zugriffe:
 
-Die direkte `while`-Schleife sieht einfacher aus - die Funktion kann dagegen immer
-wieder verwendet werden. Welche der beiden Versionen ist effizienter zur Laufzeit
-gegeben unsere Modellierung des Interpreters? (vgl. Challenges)
+- `(. p x)` greift auf das Feld `x` im Objekt `p` zu und liefert die Funktion `wuppie()` zurück.
+- `(. p f)` fragt die Methode `f()` auf dem Objekt `p` ab - `(. ...)` ist ja zunächst nur der Memberzugriff. Es kommt eine an `p` gebundene Methode zurück.
+- `((. p f))` ruft die Methode `f()` auf dem Objekt `p` auf und liefert über die gebundene Methode und `this` den Wert von Feld `x` im Objekt `p` zurück (also wieder die Funktion `wuppie()`)
+- `(((. p f)))`  entspricht dem Funktionsaufruf von `wuppie()` und liefert die `42`.
 
-## Aufruf mit Akkumulator
-
-In `countdown()` haben wir ohne Rückgabewert gearbeitet. Wenn die Funktion einen
-Rückgabewert (und entsprechende `return`-Formen) hätte und man mit dem Rückgabewert
-tatsächlich noch etwas berechnen wollte, dann würde das jeweils **nach** dem
-rekursiven Aufruf passieren. In Sprachen, die Tail Recursion unterstützen, wäre das
-schlecht: Durch die Berechnung nach dem rekursiven Aufruf hätten wir eben keine Tail
-Recursion mehr und müssten auf die Vorteile verzichten.
-
-Man kann sich hier mit einem "Akkumulator" behelfen: Das Ergebnis der Berechnung auf
-einer Rekursionsstufe wird als Argument in den rekursiven Aufruf mit übergeben.
-Dieser Parameter wird oft als "Akkumulator" bezeichnet, weil hier das Ergebnis
-akkumuliert wird. Dadurch ist der rekursive Aufruf wieder in einer *tail position* -
-nach dem letzten Aufruf steht das Ergebnis fest und es ist nichts mehr zu berechnen:
-`(return acc)`.
-
-Dies wird in `sumto()` demonstriert. Das Ergebnis wird im zweiten Parameter
-mitgeführt (`acc`) und initial mit 0 gestartet. In jedem Schritt der Rekursion wird
-eine Berechnung durchgeführt und das Teilergebnis dem nächsten rekursiven Aufruf
-übergeben (`(+ acc n)`). Im letzten Aufruf können wir deshalb das Gesamtergebnis
-direkt zurückgeben mit `(return acc)`. Wenn wir Tail Recursion unterstützen würden,
-könnten wir an der Stelle auf das Aufrollen der Rekursion und das schrittweise
-Abbauen der Environments verzichten und direkt zum Aufrufer zurückspringen.
+Man sieht die gebundene Methode schön an der Signatur der Variablen `foo`: Sie ist vom Typ `(() -> (() -> int))`. `foo` ist also eine parameterlose Funktion, die eine ebenfalls parameterlose Funktion
+zurückliefert, die ihrerseits einen Integerwert ergibt. Genau das ist `(. p f)`! Wir greifen über `(. ...)` auf das Member `f` in `p` zu, finden die Methode `f()` in der Klasse `Point`, binden diese
+an `p` und liefern die damit erzeugte neue Funktion ("gebundene Methode") zurück. Diese neue Funktion ist `(. p f)`, also eine parameterlose Funktion, die beim Aufruf eine parameterlose Funktion erzeugt (nämlich die in `x` für das Objekt `p` gespeicherte Funktion zurückliefert), deren Ergebnis wiederum ein Intergerwert ist.
 :::
-
-# L-Fun: Defaultparameter
-
-::: notes
-Die Parameter unserer Lispy-Funktionen können Defaultwerte haben. Dabei spielt die
-Position der Parameter mit Defaultwert in der Parameterliste keine Rolle:
-:::
-
-``` clojure
-(def x : int 1)
-
-(defn f ((x:int) (y:int 42)) : int
-    (return (+ y x)))
-
-
-(f 2 3)         ;; 2 + 3
-(f 2)           ;; 2 + 42
-(f)             ;; error
-```
-
-:::: notes
-Bei jedem Aufruf werden die Parameter von *links her* an die übergebenen Werte
-gebunden.
-
-Wenn weniger Argumente übergeben werden als Parameter vorhanden sind, werden die
-restlichen Parameter mit ihren Defaultwerten belegt. Diese werden dazu bei Bedarf in
-jedem Aufruf neu evaluiert. Wenn dabei ein Parameter keinen Default hat, ist dies
-ein Fehler und muss vom Typechecker zurückgewiesen werden.
-
-Bei `(defn f ((x:int 10) (y:int)) ...)` wäre `(f 2)` ein Fehler! Das Argument `2`
-bindet an `x` (das passt), während für `y` das Argument im Aufruf fehlt. Da `y` aber
-auch keinen Defaultwert deklariert hat, kann `y` nicht gebunden werden - Fehler.
-
-Die Ausdrücke für die Defaultwerte werden (falls nötig) im Parameter-Scope des
-Aufrufs und von links nach rechts in der Parameterliste ausgewertet. Der
-Parameter-Scope ist ein Kind des Definitions-Environments der Funktion. Entsprechend
-könnten Ausdrücke auf Namen im Definitions-Scope verweisen.
-
-::: important
-**Wichtig**: Während der Ausdruck für die **Funktion** (oft einfach die `VarExpr`
-mit dem Funktionsnamen) und die **Argumente** im **aktuellen Environment**
-ausgewertet werden, müssen die Werte für die **Defaultparameter im Parameter-Scope**
-(neues lokales Environment mit dem Definitions-Environment der Funktion als
-Parent-Environment) ausgewertet werden.
-:::
-
-Benannte Argumente kennt Lispy nicht.
-::::
-
-# L-Fun: Hoisting vs. Vorwärtsdeklaration
-
-::: notes
-Gelegentlich hat man die Situation, dass eine Funktion aufgerufen werden muss, bevor
-sie im Code definiert werden kann.
-
-Im folgenden Beispiel wird dies an `foo()` und `bar()` demonstriert. Beide
-Funktionen rufen sich gegenseitig auf, wodurch eine der beiden Funktionen erst nach
-dem Aufruf definiert werden kann:
-:::
-
-``` clojure
-(defn foo ((n : int)) : int
-  (if (== n 0)
-    (return 0)
-    (else (return (bar (- n 1))))))
-
-(defn bar ((n : int)) : int
-  (if (== n 0)
-    (return 1)
-    (else (return (foo (- n 1))))))
-
-
-(foo 4)         ;; (bar 3) -> (foo 2) -> (bar 1) -> (foo 0) -> 0
-```
-
-::::: notes
-Da sich die Funktionen gegenseitig aufrufen, gibt es ein Problem beim Auflösen der
-Namen und auch beim Evaluieren der Aufrufe: In `foo()` ist `bar()` noch nicht
-bekannt! Für dieses Henne-Ei-Problem gibt es mehrere Lösungsansätze, beispielsweise
-über Vorwärtsdeklaration von Funktionen oder Hoisting.
-
-## Forward Declaration
-
-In Sprachen wie C oder C++ begegnet man diesem Problem mit der **Forward
-Declaration** (Vorwärtsdeklaration). Dabei gibt man nur die Signatur der Funktion an
-und kann sie dann benutzen (aufrufen). Irgendwann muss in dem Scope dann aber auch
-genau eine Definition der Funktion (also mit Funktionskörper) kommen ... (siehe
-Übungsblatt).
-
-``` cpp
-int bar(int);               // forward declaration
-
-int foo(int n) {
-    if (n == 0) {
-        return 0;
-    } else {
-        return bar(n-1);
-    }
-}
-
-int bar(int n) {
-    if (n == 0) {
-        return 1;
-    } else {
-        return foo(n-1);
-    }
-}
-```
-
-In `foo()` rufen wir `bar()` auf. Damit der Compiler prüfen kann, ob dieser Aufruf
-korrekt ist, braucht er in C/C++ mindestens die Signatur, die vorher über eine
-"Forward Declaration" bekannt gemacht werden kann. Diese Vorwärtsdeklaration kann im
-Gegensatz zur eigentlichen Definition beliebig oft wiederholt werden.
-
-Für `foo()` brauchen wir im obigen Beispiel keine Vorwärtsdeklaration - diese
-Funktion wird erst in `bar()` aufgerufen und wurde vorher definiert.
-
-## Hoisting von Funktionen
-
-In Sprachen wie JavaScript werden die Funktionsdefinitionen virtuell nach oben in
-ihrem jeweiligen Block/Scope gezogen.
-
-Man macht einen zusätzlichen Pass über den AST und baut die Scopes auf/ab und
-behandelt zunächst nur alle Funktionsdefinitionen und bindet ihre Namen an die
-Definition (`FunDecl`-Knoten im AST) im aktuellen Scope. Dabei kann man bereits
-Fehler wie Mehrfachdefinition von Funktionen im selben Scope finden. Im zweiten Pass
-macht man dann das übliche Nameresolving und im dritten Pass das Typechecking -
-dadurch sind dann die Funktionsnamen bereits bekannt und wir können bei
-Funktionsaufrufen prüfen, ob diese sichtbar sind und korrekt verwendet werden:
-Anzahl und Typen der Parameter vs. übergebene Argumente, Typ des Return-Ausdrucks
-vs. Funktionsrückgabetyp, keine Zuweisung an Funktionen, ...
-
-::: important
-**Wichtig**: Wenn man das macht, dann muss man das auch für den Interpreter analog
-implementieren. Auch hier muss ja beim Aufruf das entsprechende Funktionswert
-`FunVal` der Funktion (analog zur Definition `FunDecl` der Funktion in der
-semantischen Analyse) vorhanden sein, weil man sonst ja gar nicht weiß, was man da
-ausführen/evaluieren soll. D.h. man muss auch im Interpreter beim Betreten eines
-Scopes dann zunächst alle `FunDecl`-Knoten in diesem Scope einmal als `FunVal` in
-dem Environment definieren (vgl. [L-Fun: Benutzerdefinierte
-Funktionen](02-functions.md).
-:::
-
-In **Lispy** werden wir **Hoisting für Funktionen** (und später in L-Class für
-Methoden) anwenden.
-
-Merkregel für Lispy: **Beim Betreten eines Scopes werden die Funktionsdefinitionen
-dieses Scopes vorab gebunden**. Das gilt auch für lokale Scopes, wie sie
-beispielsweise durch ein `let` oder `times` oder in den Zweigen des `if`/`else`
-aufgespannt werden. Bei `if`/`else` kann ein interessanter Sonderfall auftreten:
-Eine Funktion könnte im `if`-Zweig definiert, aber im `else`-Zweig aufgerufen
-werden. Da beide Zweige unabhängige Scopes darstellen, wäre dies trotz Hoisting ein
-Fehler.
-
-::: tip
-Trotz Hoisting bleibt die mehrfache Definition von Funktionen im selben Scope nicht
-erlaubt.
-:::
-:::::
-
-# L-Fun: Funktionswerte und Closures
-
-::: notes
-In Lispy können wir Funktionen auch in lokalen Scopes und insbesondere auch
-innerhalb anderer Funktionen definieren. Wir können diese "internen" Funktionen auch
-zurückgeben und später aufrufen:
-:::
-
-``` clojure
-(defn makeAdder ((n:int)) : ((int) -> int)
-    (defn add ((x:int)) : int
-        (return (+ n x)))
-    (return add))
-
-
-(def addFive : ((int) -> int) (makeAdder 5))
-
-(addFive 3)
-
-
-(makeAdder 5)
-((makeAdder 5) 3)
-```
-
-::::: notes
-Dabei "schließen" die lokalen Funktionen wie `add()` den lokalen Kontext beim
-Erzeugen "in sich ein": Das `n` in `add()` hängt direkt vom konkreten Aufruf von
-`makeAdder()` ab und muss in `add()` "gefangen" werden. Das nennt man auch
-**Closure**.
-
-Eine Closure speichert eine Referenz auf das Definitions-Environment. Sie kopiert in
-Lispy nicht die dort vorhandenen Werte.
-
-Wenn man die zurückgelieferte Funktion `add()` später aufruft, kann man immer noch
-auf den lokalen Kontext zum Zeitpunkt der Erzeugung zugreifen, auch wenn dieser
-Kontext eigentlich längst nicht mehr existieren sollte, da die äußere Funktion
-`makeAdder()` bereits beendet ist.
-
-Hier kommt uns die Modellierung unserer Environments zugute: Wir hatten auf den
-einfachen Stack verzichtet und die Environments als verschachtelte Struktur mit
-einem internen Verweis auf das umgebende Environment modelliert. Dadurch können wir
-die Environments geeignet speichern und später noch einmal verwenden und auch das
-frühere Eltern-Environment abfragen. Bei einem Stack hätten wir diese
-Elternbeziehung nach dem Entfernen vom Stack nicht mehr ...
-
-Da Lispy statisch typisiert ist, brauchen wir noch eine Möglichkeit, den Typ einer
-Funktion anzugeben. Beispielsweise ist `add()` eine Funktion `int -> int`, d.h. sie
-bildet einen Integer auf einen Integer ab. Die Funktion `makeAdder()` liefert eine
-solche Funktion zurück, was in ihrer Signatur als `((int) -> int)` ausgedrückt wird.
-Entsprechend hat auch die Variable `addFive` diesen Typ - wir initialisieren sie mit
-dem Ergebnis eines `makeAdder()`-Aufrufs ...
-
-::: tip
-## Funktionen als *First-Class Citizen*
-
-In Lispy sind Funktionen Werte erster Klasse ("first-class citizens").
-
-Das bedeutet: Eine Funktion kann wie eine Zahl oder eine Zeichenkette in einer
-Variablen gespeichert, als Argument an eine andere Funktion übergeben und als
-Ergebnis zurückgegeben werden. Eine zurückgegebene lokale Funktion bildet dabei eine
-Closure und kann weiterhin auf Variablen aus ihrer Definitionsumgebung zugreifen.
-
-So lassen sich beispielsweise Funktionen schreiben, die neue Funktionen erzeugen.
-Anders als in C, wo dafür meist Funktionszeiger verwendet werden, oder in Java und
-C++, wo spezielle Sprachmittel wie Lambdas und funktionale Interfaces
-beziehungsweise Funktionsobjekte zum Einsatz kommen, behandelt Lispy **Funktionen
-unmittelbar als reguläre Werte**.
-
-**Einschränkung**: Unsere Implementierung hat allerdings eine bewusste
-Einschränkung: Wird eine lokale Funktion mit Defaultparametern als Closure
-zurückgegeben, können diese Defaults beim späteren Aufruf nicht verwendet werden. In
-diesem Fall müssen alle Parameter explizit angegeben werden. Das ändert nichts
-daran, dass die Funktion als Wert behandelt wird; es schränkt lediglich die
-möglichen Aufrufe ein.
-:::
-
-::: tip
-## Exkurs: Veränderliche Environments vs. persistente Environments als Closure
-
-Wer genau hinschaut, stellt fest, dass die Lispy-Closures recht großzügig sind. Sie
-schließen immer den **gesamten** lokalen Kontext mit ein - auch Namen, die erst
-später in diesem Kontext hinzugefügt werden (oder geändert würden, wenn wir eine
-Zuweisung hätten), würden mit eingeschlossen.
-
-Man kann das Konzept der Closure auch strikter fassen und nur die Elemente und deren
-Zustand zum Zeitpunkt der Erzeugung der Closure einschließen. Dies wird
-beispielsweise über "persistent Environments" realisiert. In [@Nystrom2021] (Kapitel
-11 "Resolving and Binding") findet sich eine sehr anschauliche Diskussion zu diesem
-Thema.
-:::
-:::::
 
 # L-Class: Konkrete Syntax
 
@@ -772,87 +520,42 @@ lclass ::= sform* EOF
 :::
 
 ::::: notes
-## Funktionsdefinition
+## Klassendefinition
 
-Eine Funktion hat einen Namen, eine (ggf. leere) Parameterliste, einen Rückgabetyp
-und einen nichtleeren Funktionskörper (Liste von Statements).
+Eine Klasse hat einen Namen und eine (ggf. leere) Liste mit Members (Felder und Methoden). Die Definition erfolgt mit
+der `defc`-Form.
 
-Die Parameter haben jeweils einen Namen und einen Typ und optional einen
-Defaultwert. Die Position von Parameter mit und ohne Defaultwert ist beliebig.
+Felder haben in Lispy und Mini-C++ nur einen Namen und einen Typ, aber keinen Initialisierungsausdruck.
 
-Es steht ein `return` zur Verfügung, um aus einer Funktion einen Wert zurückgeben zu
-können. Diese `return`-Form darf nur innerhalb von Funktionen stehen - außerhalb von
-Funktionen ergibt sie keinen Sinn. Es ist mit CFG syntaktisch aber schwierig zu
-prüfen, ob ein `return` innerhalb einer Funktion auftaucht. Wir werden diese Prüfung
-deshalb späteren Bausteinen überlassen: Ob `return` innerhalb einer Funktion steht,
-prüft der Nameresolver. Ob der Rückgabewert zum Funktionstyp passt, prüft der
-Typechecker.
+Methoden sind in Lispy und Mini-C++ syntaktisch zunächst nur Funktionen, die in einer Klasse definiert werden.
 
-::: tip
-**Anmerkung**: Ein `return` braucht in unserer konkreten Syntax immer einen
-Ausdruck. Damit kann man in einer `void`-Funktion nicht vorzeitig mit `(return)`
-(also ohne Ausdruck hinter dem `return`) abbrechen. `void`-Funktion enden deshalb
-üblicherweise ohne Rückgabewert am Ende des Funktionskörpers.
+## Klassentyp
+
+Der Name einer Klasse bildet einen neuen Typ, d.h. der Name einer Klasse darf an Stellen auftauchen, wo ein
+Typ erwartet wird.
+
+
+## Memberzugriffe
+
+Der Zugriff auf Member erfolgt **innerhalb von Methoden** über `this`: `'(' '.' 'this' ID ')'`. Dabei ist der
+angegebene Name das gewünschte Member (Feld, Methode) der Klasse.
+
+Für Variablen von einem Klassentyp, etwa `(def p : Point)` erfolgt der Zugriff auf Member ebenfalls über die `(. ...)`-Form:
+`'(' '.' eform ID ')'`, also beispielsweise `(. p x)`.
+
+Beide Formen sind Expressions, liefern bei der Auswertung also einen Wert.
+
+## Objektinitialisierung
+
+In Lispy können mit der `(object ...)`-Form neue Objekte erzeugt werden. Dazu muss der Klassenname angegeben werden und
+eine Folge von Name-/Initialisierungsausdruck-Paaren. Auch diese Form ist eine Expression.
 :::
 
-Die Funktionsdefinition ist ein Statement, die Ausführung der Definition ändert den
-Zustand in den Interpreter-Environments und ergibt keinen Wert.
 
-## Funktionsaufrufe
-
-Ein Funktionsaufruf ist ein Ausdruck, den der Interpreter auswerten kann. Dabei wird
-ein Wert vom deklarierten Rückgabetyp erzeugt und zurückgegeben. In Lisp-Tradition
-wird das erste Symbol oder der erste Ausdruck in einer Liste als Funktionsaufruf
-betrachtet. Oft nutzen wir dabei direkt den Funktionsnamen, etwa in `(foo 1 2 3)`.
-Das wäre dann eine `ID` in der konkreten Syntax bzw. eine `VarExpr` in der
-abstrakten Syntax. Für den Aufruf von Closures kann an der ersten Position aber auch
-ein allgemeiner Ausdruck stehen, der sich nur zu einer Funktion evaluieren lassen
-muss: `((makeAdder 5) 3)` - hier ist `(makeAdder 5)` ein Ausdruck, der zu einer
-Funktion evaluiert. In L-Class werden wir analog den Zugriff auf Member einer Klasse
-modellieren. Deshalb formulieren wir einen Funktionsaufruf als
-`'(' eform eform* ')'` und prüfen im Nameresolver und Typechecker, was genau diese
-erste `eform` ist.
-
-::: tip
-## Designentscheidung: Aufruf von Funktionen vs. Operatoren
-
-Mit der Form `'(' eform eform* ')'` hat der Funktionsaufruf dieselbe Form wie
-beispielsweise eine Addition `(+ 1 2)` - der Parser beziehungsweise AST-Builder muss
-die vorgesehenen Operatorformen als solche erkennen.
-
-Oft sieht man in Lisp-Dialekten auf der Syntaxebene *keine* Unterscheidung zwischen
-Funktionsaufrufen und Operatoranwendungen. D.h. `(+ 1 2)` wäre dann ein normaler
-Funktionsaufruf der Funktion `+`. Das macht die Grammatik extrem einfach und
-übersichtlich und sorgt für eine uniforme Behandlung von Funktionen und Operatoren,
-verlagert aber einen großen Teil der bereits im Parser möglichen Prüfungen auf eine
-spätere Phase im Interpreter/Compiler. Andererseits könnte man in Verbindung mit dem
-Konzept von eingebauten Funktionen mit einem sehr kleinen Sprachkern flexibel
-unterschiedliche Dialekte aufbauen.
-
-In Lispy trennen wir Operatoraufrufe von normalen Funktionsaufrufen bereits in der
-Grammatik bzw. im Parser. Dadurch wird das Handling in den späteren Stufen
-einfacher.
-:::
-
-## Funktionstyp
-
-Funktionen müssen nichts zurückgeben. Das wird über den neuen eingebauten Typ `void`
-ausgedrückt.
-
-Damit wir Funktionen zurückgeben können und an Variablen binden können, müssen wir
-die Signatur der Funktion als Typ formulieren können. Dies wird über die
-syntaktische Struktur `'(' '(' type* ')' '->' type ')'` gemacht, die gut lesbar ist.
-In Klammern werden die Typen der Funktionsparameter angegeben, ein leeres
-Klammerpaar repräsentiert eine Funktion ohne Parameter. Der Rückgabetyp folgt hinter
-dem `->`.
-:::::
-
-# L-Fun: Abstrakte Syntax
+# L-Class: Abstrakte Syntax
 
 ::: notes
-Wir berücksichtigen die neue Expression für den Funktionsaufruf sowie die neuen
-Statements für die Funktionsdefinition und das `return` über zusätzliche neue Regeln
-in unserer abstrakten Syntax:
+Wir ergänzen für den AST wie gewohnt die abstrakte Syntax:
 
 ``` ebnf
 Expr   = IntLiteral(Int) | AddExpr(Expr, Expr) | SubExpr(Expr, Expr)
@@ -874,7 +577,7 @@ Type   = VoidType | FunType([Type], Type)
 
 Expr   = MemberAccessExpr(Expr, String) | ThisExpr()
 Expr   = ObjectExpr(ClassType, [(String, Expr)])  // L-Class only
-Stmt   = ClassDecl(String, ClassType?, [VarDecl], [FunDecl])
+Stmt   = ClassDecl(String, [VarDecl], [FunDecl])
 Type   = ClassType(String)
 
 Lclass = [Stmt]
@@ -892,106 +595,63 @@ Type   = VoidType | FunType([Type], Type)
 
 Expr   = MemberAccessExpr(Expr, String) | ThisExpr()
 Expr   = ObjectExpr(ClassType, [(String, Expr)])  // L-Class only
-Stmt   = ClassDecl(String, ClassType?, [VarDecl], [FunDecl])
+Stmt   = ClassDecl(String, [VarDecl], [FunDecl])
 Type   = ClassType(String)
 
 Lclass = [Stmt]
 ```
 :::
 
-:::: notes
-## Funktionsdefinition
 
-Die `FunDecl` bildet die Regel aus der konkreten Syntax ab.
+::::: notes
+## Klassendefinition
 
-Die Parameter haben jeweils einen Namen und einen Typ und optional einen
-Defaultwert. Das erinnert von der Form her nicht zufällig an die Definition von
-Variablen in der `def`-Form bzw. an das Binden lokaler Variablen in der `let`-Form.
-Wir werden noch sehen, dass Funktionsparameter in einem neuen lokalen Scope gebunden
-werden. Deshalb behandeln wir die Parameter wie (lokale) Variablen und nutzen
-`VarDecl` für die Modellierung der Parameter.
+Für die Klassendefinition erzeugen wir uns ein `ClassDecl`-Statement. Dieses kennt den Namen der Klasse.
 
-Der Körper der Funktion bildet einen neuen lokalen Scope, in dem die Statements der
-Funktion ausgeführt werden sollen. In Sprachen wie Java oder C++ sieht man das
-schön: In Java und C++ bilden die geschweiften Klammern eines Funktionskörpers einen
-Block. Damit wir das uniform behandeln und uns Sonderfälle ersparen können, nutzen
-wir hier das bereits bekannte `BlockStmt([Stmt])` mit einer Liste von Statements.
+Die Felder
+modellieren wir im AST als Liste von `VarDecl`, letztlich sind Felder nur Variablen in einer Klasse. Der Parser prüft über
+die Grammatik, dass es keine Initialisierungsausdrücke gab.
 
-## Funktionsaufrufe
+Die Methoden bilden wir im AST als Liste von Funktionen ab.
 
-Die `CallExpr` entspricht direkt der Regel in der konkreten Syntax. Wir haben einen
-"Callee", also einen Ausdruck, der ausgewertet eine Funktion ergeben muss.
-Zusätzlich haben wir eine Liste mit Ausdrücken, deren Werte an die jeweiligen
-Funktionsparameter gebunden werden müssen. Diese Liste kann leer sein. Benannte
-Argumente kennt Lispy nicht.
 
-## Funktionstyp
+## Klassentyp
 
-Wir ergänzen einen `VoidType`, den wir intern über die Möglichkeiten der Hostsprache
-(Java) realisieren. Für den Funktionstyp kapseln wir die Liste der Typen der
-Funktionsparameter (kann leer sein) und den Rückgabetyp der Funktion.
+Der Name einer Klasse bildet einen neuen Typ. Der Parser "weiss", wo in der Eingabe ein Typ erwartet wird. Wenn dies ein Name (`ID`)
+ist, kann der Parser jetzt den `ClassType`-Knoten im AST einbauen und den Namen festhalten. Für die bisher verwendeten eingebauten Typen wie `int`
+ändert sich dadurch nichts.
 
-Der `VoidType` ist vor allem für die Rückgabetypen von Funktionen gedacht. Als
-Parametertyp oder als Typ für Variablen macht dieser Typ nicht viel Sinn (wäre aber
-erlaubt).
 
-::: important
-## Designentscheidung: Defaultparameter für Closures
+## Memberzugriffe
 
-`FunType([Type], Type)` hält Parametertypen und Rückgabetyp fest, aber nicht, welche
-Parameter Defaults haben! Das ist eine wichtige Designentscheidung.
+Wir definieren `this` als eigene Expression, die `ThisExpr`. Damit können wir dann den Memberzugriff uniform als
+`MemberAccessExpr(Expr, String)` definieren. Die `Expr` ist ein Ausdruck, der dann `this` oder `p` ergeben könnte (also das Objekt), und der String ist der
+Membername.
 
-Die Defaults liegen in den `VarDecl`-Knoten der Definition. Die zulässige (minimale)
-Argumentanzahl lässt sich deshalb nicht allein aus diesem `FunType` ablesen.
+Damit können wir auf Felder zugreifen:  `(. p x)` ist `MemberAccessExpr(VarExpr("p"), "x")`, `(. this x)` wäre im AST
+eine `MemberAccessExpr(ThisExpr, "x")`.
 
-Bei Closures und allgemein Aufrufen über Funktionsvariablen prüfen wir anhand des
-`FunType` - selbst wenn eine Closure Defaultparameter haben sollte, könnten wir
-diese in Lispy nicht nutzen:
+Der Zugriff auf Methoden ist prinzipiell damit ebenfalls abgebildet. Bei der Auswertung der `MemberAccessExpr` kommt dann etwas zurück, was **aufgerufen** werden kann.
+In der Regel hat deshalb man für einen Aufruf einer parameterlosen Methode wie `((. p f))` den Knoten `CallExpr(MemberAccessExpr(VarExpr("p"), "f"), ())` im AST.
 
-``` clojure
-(defn makeAdder ((n:int)) : ((int) -> int)
-    (defn add ((x:int 1000)) : int
-        (return (+ n x)))
-    (return add))
 
-(def addFive : ((int) -> int) (makeAdder 5))
+## Objektinitialisierung
 
-(addFive 3)         ;; ok -> 8
-(addFive)           ;; error -> call to closure: need as many args as params
+Für die `(object ...)`-Form definieren wir die neue `ObjectExpr`. Diese speichert den angegebenen Klassentyp sowie eine Liste
+mit Name-/Ausdruck-Paaren für die Feldinitialisierung.
 
-((makeAdder 5) 3)   ;; ok -> 8
-((makeAdder 5))     ;; error -> call to closure: need as many args as params
-```
 
-Tipp: Innerhalb von `makeAdder()` könnte man dagegen `(add)` aufrufen, da die
-Funktion hier aus Aufrufersicht nicht über `FunType` verarbeitet wird. Bei einem
-direkten Aufruf über den Namen `add` kann der Typechecker die Defaultangaben aus der
-Funktionsdefinition berücksichtigen. Bei einem Aufruf über eine Funktionsvariable
-kennt er dagegen nur deren `FunType`.
 :::
-::::
 
-# L-Fun: Erweiterung der Pipeline für L-Fun
 
--   `class LispyAstBuilderLfun extends LispyAstBuilderLif`
--   `class NameResolverLfun extends NameResolverLif`
--   `class TypeCheckerLfun extends TypeCheckerLif`
--   `class InterpreterLfun extends InterpreterLif`
+# L-Class: Erweiterung der Pipeline für L-Class
 
-\bigskip
+-   ANTLR-Grammatik ergänzen
+-   `class LispyAstBuilderLclass extends LispyAstBuilderLfun` plus neue AST-Klassen
+-   `class NameResolverLclass extends NameResolverLfun`
+-   `class TypeCheckerLclass extends TypeCheckerLfun`
+-   `class InterpreterLclass extends InterpreterLfun`
 
--   Ergänzen von:
-    -   Funktionsdeklaration `FunDecl`
-    -   Return `ReturnStmt`
-    -   Funktionsaufruf `CallExpr`
-
-::: notes
-Die Erweiterung des AST-Builders ist diesmal einfach und bleibt als Fingerübung. Auf
-die Ergänzungen im Nameresolver, Typechecker und Interpreter gehen wir in der
-Folgelektion [L-Fun: Benutzerdefinierte Funktionen](02-functions.md) näher ein. Die
-für native Funktionen notwendigen Änderungen schauen wir uns in der Lektion [L-Fun:
-Eingebaute Funktionen (builtins)](03-builtins.md) genauer an.
-:::
 
 # Wrap-up
 TODO: anpassen
@@ -1003,11 +663,7 @@ TODO: anpassen
 
 
 ::: readings
-TODO: anpassen
-
-In [@Nystrom2021] kann man in Kapitel 10 "Functions" nachlesen. Auch die
-Darstellungen in [@Siek2023python] in Kapitel 8 "Functions" und Kapitel 9 "Lexically
-Scoped Functions" sind sehr hilfreich.
+In [@Nystrom2021] kann man in Kapitel 12 "Classes" nachlesen. Wir werden allerdings einige Stellen etwas anders handhaben als im Buch.
 :::
 
 ::: outcomes
