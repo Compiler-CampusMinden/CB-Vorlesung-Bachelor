@@ -706,61 +706,68 @@ Thema.
 :::
 :::::
 
-# L-Fun: Konkrete Syntax
+# L-Class: Konkrete Syntax
 
 ::: notes
 Wie immer ergänzen wir die bisherige konkrete Syntax mit den neuen Regeln:
 
 ``` ebnf
-eform ::= '(' '+' eform eform+ ')' | '(' '-' eform eform+ ')' | INT
-INT   ::= [0-9]+
+eform  ::= '(' '+' eform eform+ ')' | '(' '-' eform eform+ ')' | INT
+INT    ::= [0-9]+
 ---
-eform ::= '(' '*' eform eform+ ')' | '(' '/' eform eform+ ')' | '(' '-' eform ')'
+eform  ::= '(' '*' eform eform+ ')' | '(' '/' eform eform+ ')' | '(' '-' eform ')'
 ---
-eform ::= ID
-sform ::= eform
-        | '(' 'def' ID ':' type eform? ')'
-        | '(' 'let' '(' ltBdg* ')' sform+ ')'
-ltBdg ::= '(' ID ':' type eform? ')'
-type  ::= 'int'
-ID    ::= [a-zA-Z][a-zA-Z_0-9]*
+eform  ::= ID
+sform  ::= eform
+         | '(' 'def' ID ':' type eform? ')'
+         | '(' 'let' '(' ltBdg* ')' sform+ ')'
+ltBdg  ::= '(' ID ':' type eform? ')'
+type   ::= 'int'
+ID     ::= [a-zA-Z][a-zA-Z_0-9]*
 ---
-eform ::= 'true' | 'false'
-eform ::= '(' '<' eform eform ')' | '(' '>' eform eform ')' | '(' '==' eform eform ')' | '(' '!=' eform eform ')'
-sform ::= '(' 'if' eform sform+ elseb? ')' | '(' 'times' eform '(' ID ')'  sform+ ')'
-elseb ::= '(' 'else' sform+ ')'
-type  ::= 'bool'
+eform  ::= 'true' | 'false'
+eform  ::= '(' '<' eform eform ')' | '(' '>' eform eform ')' | '(' '==' eform eform ')' | '(' '!=' eform eform ')'
+sform  ::= '(' 'if' eform sform+ elseb? ')' | '(' 'times' eform '(' ID ')'  sform+ ')'
+elseb  ::= '(' 'else' sform+ ')'
+type   ::= 'bool'
+---
+eform  ::= '(' eform eform* ')'
+sform  ::= '(' 'defn' ID '(' param* ')' ':' type sform+ ')'
+         | '(' 'return' eform ')'
+param  ::= '(' ID ':' type eform? ')'
+type   ::= 'void' | '(' '(' type* ')' '->' type ')'
 ---
 
-eform ::= '(' eform eform* ')'
-sform ::= '(' 'defn' ID '(' param* ')' ':' type sform+ ')'
-        | '(' 'return' eform ')'
-param ::= '(' ID ':' type eform? ')'
-type  ::= 'void' | '(' '(' type* ')' '->' type ')'
+eform  ::= '(' '.' 'this' ID ')' | '(' '.' eform ID ')'
+         | '(' 'object' ID fdInit+ ')'
+sform  ::= '(' 'defc' ID member* ')'
+member ::= '(' 'def' ID ':' type ')' | '(' 'defn' ID '(' param* ')' ':' type sform+ ')'
+fdInit ::= '(' ID eform ')'
+type   ::= ID
 
-lfun  ::= sform* EOF
+lclass ::= sform* EOF
 ```
 :::
 
 ::: slides
 ``` ebnf
 ...
-eform ::= 'true' | 'false'
-eform ::= '(' '<' eform eform ')' | '(' '>' eform eform ')'
-        | '(' '==' eform eform ')' | '(' '!=' eform eform ')'
-sform ::= '(' 'if' eform sform+ elseb? ')'
-        | '(' 'times' eform '(' ID ')'  sform+ ')'
-elseb ::= '(' 'else' sform+ ')'
-type  ::= 'bool'
+---
+eform  ::= '(' eform eform* ')'
+sform  ::= '(' 'defn' ID '(' param* ')' ':' type sform+ ')'
+         | '(' 'return' eform ')'
+param  ::= '(' ID ':' type eform? ')'
+type   ::= 'void' | '(' '(' type* ')' '->' type ')'
 ---
 
-eform ::= '(' eform eform* ')'
-sform ::= '(' 'defn' ID '(' param* ')' ':' type sform+ ')'
-        | '(' 'return' eform ')'
-param ::= '(' ID ':' type eform? ')'
-type  ::= 'void' | '(' '(' type* ')' '->' type ')'
+eform  ::= '(' '.' 'this' ID ')' | '(' '.' eform ID ')'
+         | '(' 'object' ID fdInit+ ')'
+sform  ::= '(' 'defc' ID member* ')'
+member ::= '(' 'def' ID ':' type ')' | '(' 'defn' ID '(' param* ')' ':' type sform+ ')'
+fdInit ::= '(' ID eform ')'
+type   ::= ID
 
-lfun  ::= sform* EOF
+lclass ::= sform* EOF
 ```
 :::
 
@@ -848,26 +855,29 @@ Statements für die Funktionsdefinition und das `return` über zusätzliche neue
 in unserer abstrakten Syntax:
 
 ``` ebnf
-Expr  = IntLiteral(Int) | AddExpr(Expr, Expr) | SubExpr(Expr, Expr)
+Expr   = IntLiteral(Int) | AddExpr(Expr, Expr) | SubExpr(Expr, Expr)
 ---
-Expr  = MulExpr(Expr, Expr) | DivExpr(Expr, Expr)
+Expr   = MulExpr(Expr, Expr) | DivExpr(Expr, Expr)
 ---
-Expr  = VarExpr(String)
-Stmt  = ExprStmt(Expr) | VarDecl(String, Type, Expr?) | BlockStmt([Stmt])
-Type  = IntType
+Expr   = VarExpr(String)
+Stmt   = ExprStmt(Expr) | VarDecl(String, Type, Expr?) | BlockStmt([Stmt])
+Type   = IntType
 ---
-Expr  = BoolLiteral(Bool) | LessThanExpr(Expr, Expr) | GreaterThanExpr(Expr, Expr)
-      | EqualsExpr(Expr, Expr) | NotEqualsExpr(Expr, Expr)
-Stmt  = IfStmt(Expr, BlockStmt([Stmt]), BlockStmt([Stmt]))
-      | TimesStmt(Expr, String, BlockStmt([Stmt]))
-Type  = BoolType
+Expr   = BoolLiteral(Bool) | LessThanExpr(Expr, Expr) | GreaterThanExpr(Expr, Expr) | EqualsExpr(Expr, Expr) | NotEqualsExpr(Expr, Expr)
+Stmt   = IfStmt(Expr, BlockStmt, BlockStmt) | TimesStmt(Expr, String, BlockStmt)
+Type   = BoolType
+---
+Expr   = CallExpr(Expr, [Expr])
+Stmt   = ReturnStmt(Expr) | FunDecl(String, Type, [VarDecl], BlockStmt)
+Type   = VoidType | FunType([Type], Type)
 ---
 
-Expr  = CallExpr(Expr, [Expr])
-Stmt  = ReturnStmt(Expr) | FunDecl(String, Type, [VarDecl], BlockStmt([Stmt]))
-Type  = VoidType | FunType([Type], Type)
+Expr   = MemberAccessExpr(Expr, String) | ThisExpr()
+Expr   = ObjectExpr(ClassType, [(String, Expr)])  // L-Class only
+Stmt   = ClassDecl(String, ClassType?, [VarDecl], [FunDecl])
+Type   = ClassType(String)
 
-Lfun  = [Stmt]
+Lclass = [Stmt]
 ```
 :::
 
@@ -875,22 +885,17 @@ Lfun  = [Stmt]
 ``` ebnf
 ...
 ---
-Expr  = VarExpr(String)
-Stmt  = ExprStmt(Expr) | VarDecl(String, Type, Expr?) | BlockStmt([Stmt])
-Type  = IntType
----
-Expr  = BoolLiteral(Bool) | LessThanExpr(Expr, Expr) | GreaterThanExpr(Expr, Expr)
-      | EqualsExpr(Expr, Expr) | NotEqualsExpr(Expr, Expr)
-Stmt  = IfStmt(Expr, BlockStmt([Stmt]), BlockStmt([Stmt]))
-      | TimesStmt(Expr, String, BlockStmt([Stmt]))
-Type  = BoolType
+Expr   = CallExpr(Expr, [Expr])
+Stmt   = ReturnStmt(Expr) | FunDecl(String, Type, [VarDecl], BlockStmt)
+Type   = VoidType | FunType([Type], Type)
 ---
 
-Expr  = CallExpr(Expr, [Expr])
-Stmt  = ReturnStmt(Expr) | FunDecl(String, Type, [VarDecl], BlockStmt([Stmt]))
-Type  = VoidType | FunType([Type], Type)
+Expr   = MemberAccessExpr(Expr, String) | ThisExpr()
+Expr   = ObjectExpr(ClassType, [(String, Expr)])  // L-Class only
+Stmt   = ClassDecl(String, ClassType?, [VarDecl], [FunDecl])
+Type   = ClassType(String)
 
-Lfun  = [Stmt]
+Lclass = [Stmt]
 ```
 :::
 
