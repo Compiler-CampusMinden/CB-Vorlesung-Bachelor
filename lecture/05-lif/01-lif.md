@@ -239,8 +239,8 @@ Type = IntType
 
 Expr = BoolLiteral(Bool) | LessThanExpr(Expr, Expr) | GreaterThanExpr(Expr, Expr)
      | EqualsExpr(Expr, Expr) | NotEqualsExpr(Expr, Expr)
-Stmt = IfStmt(Expr, BlockStmt([Stmt]), BlockStmt([Stmt]))
-     | TimesStmt(Expr, String, BlockStmt([Stmt]))
+Stmt = IfStmt(Expr, BlockStmt, BlockStmt)
+     | TimesStmt(Expr, String, BlockStmt)
 Type = BoolType
 
 Lif  = [Stmt]

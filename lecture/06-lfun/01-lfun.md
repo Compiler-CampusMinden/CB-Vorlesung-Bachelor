@@ -862,13 +862,13 @@ Type  = IntType
 ---
 Expr  = BoolLiteral(Bool) | LessThanExpr(Expr, Expr) | GreaterThanExpr(Expr, Expr)
       | EqualsExpr(Expr, Expr) | NotEqualsExpr(Expr, Expr)
-Stmt  = IfStmt(Expr, BlockStmt([Stmt]), BlockStmt([Stmt]))
-      | TimesStmt(Expr, String, BlockStmt([Stmt]))
+Stmt  = IfStmt(Expr, BlockStmt, BlockStmt)
+      | TimesStmt(Expr, String, BlockStmt)
 Type  = BoolType
 ---
 
 Expr  = CallExpr(Expr, [Expr])
-Stmt  = ReturnStmt(Expr) | FunDecl(String, Type, [VarDecl], BlockStmt([Stmt]))
+Stmt  = ReturnStmt(Expr) | FunDecl(String, Type, [VarDecl], BlockStmt)
 Type  = VoidType | FunType([Type], Type)
 
 Lfun  = [Stmt]
@@ -885,13 +885,13 @@ Type  = IntType
 ---
 Expr  = BoolLiteral(Bool) | LessThanExpr(Expr, Expr) | GreaterThanExpr(Expr, Expr)
       | EqualsExpr(Expr, Expr) | NotEqualsExpr(Expr, Expr)
-Stmt  = IfStmt(Expr, BlockStmt([Stmt]), BlockStmt([Stmt]))
-      | TimesStmt(Expr, String, BlockStmt([Stmt]))
+Stmt  = IfStmt(Expr, BlockStmt, BlockStmt)
+      | TimesStmt(Expr, String, BlockStmt)
 Type  = BoolType
 ---
 
 Expr  = CallExpr(Expr, [Expr])
-Stmt  = ReturnStmt(Expr) | FunDecl(String, Type, [VarDecl], BlockStmt([Stmt]))
+Stmt  = ReturnStmt(Expr) | FunDecl(String, Type, [VarDecl], BlockStmt)
 Type  = VoidType | FunType([Type], Type)
 
 Lfun  = [Stmt]
@@ -914,7 +914,7 @@ Der Körper der Funktion bildet einen neuen lokalen Scope, in dem die Statements
 Funktion ausgeführt werden sollen. In Sprachen wie Java oder C++ sieht man das
 schön: In Java und C++ bilden die geschweiften Klammern eines Funktionskörpers einen
 Block. Damit wir das uniform behandeln und uns Sonderfälle ersparen können, nutzen
-wir hier das bereits bekannte `BlockStmt([Stmt])` mit einer Liste von Statements.
+wir hier das bereits bekannte `BlockStmt` mit einer Liste von Statements.
 
 ## Funktionsaufrufe
 
