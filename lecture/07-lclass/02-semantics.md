@@ -35,12 +35,8 @@ direkt erkennbaren Aufruf einer `FunDecl` zulässig.
 
 
 
-TODO: Sema: was ist eine Klasse (ClassDecl), This, MemberAccess (lesend: Expr, schreibend: Assign, Methode: Call), ..., Auflösung lexikalisch vs. Member in Klasse
 
-
-
-
-# Funktionen: Von der Eingabe zum AST
+# Klassen: Von der Eingabe zum AST
 
 :::::: columns
 ::: column
@@ -223,6 +219,16 @@ Nach Beendigung der Bearbeitung holen wir den obersten Eintrag wieder vom Stack 
 
 Die Prüfung, ob ein Member wie ein normaler Name genutzt (und gefunden) wurde, machen wir bei den Expressions.
 
+::: important
+## Die Auflösung der Member einer Klasse erfolgt **nicht lexikalisch**!
+
+Wir haben den normalen lexikalischen Auflösemechanismus über die Scopes, quasi "nach oben" ("vertikal"). Das gilt für Variablennamen, Funktionsnamen, Klassennamen, ...
+Bei Klassen haben wir im Methodenkörper ebenfalls diesen "vertikalen" Auflösemechanismus über die Scopes.
+
+Die Member lösen wir aber nicht in den Scopes auf, sondern nur in der Klasse. Sobald wir mit L-Inherit auch Vererbung kennen, müssen wir hier entlang der Vererbungskette
+auflösen. Dies ist ein zweiter Auflösestrang, der quasi "seitlich" ("horizontal") abläuft und nur die involvierten Klassen betrifft. Letztlich passiert das immer, wenn
+wir eine `MemberAccessExpr(Expr receiver, String memberName)` haben: Den Receiver lösen wir normal *vertikal* über die Scopes auf, das Member dann über die gefundene Klasse *seitlich*.
+:::
 :::
 
 # Namensauflösung der neuen Expressions
@@ -319,552 +325,167 @@ Der Interpreter kann in den meisten Fällen über `varDecls`, `thisDecls` und `t
 
 
 
-
-
-
-
-# Interpretation eines Funktionsaufrufs: apply()
+# Typprüfen der Klassendeklaration
 
 ::: notes
-Wir haben den Callee zu einer Funktion (einem `FunVal`) evaluiert und wir haben die
-Liste mit den Werten für die Argumente.
+Im Typechecker für L-Class müssen wir nun die Typen für Klassen behandeln und prüfen.
 
-Nun müssen wir die Parameter der Funktion als neue lokale Variablen in einem
-Parameter-Scope an diese Werte binden, und danach die Statements im Funktionskörper
-in einem weiteren Kind-Environment ausführen.
-
-Im Funktionskörper kann Bezug auf Namen genommen werden, die zum Zeitpunkt der
-Definition bekannt werden. Deshalb ist es wichtig, ein neues Environment als
-Kind-Environment von diesem Definitions-Environment ("Closure Env") der Funktion
-anzulegen und die restlichen Schritte darin auszuführen. Wir können nicht direkt das
-Closure Env nutzen, weil wir dann dieses Environment mit den aktuellen Werten
-verschmutzen würden und beim nächsten Aufruf dann diese Werte wieder vorfinden
-würden. Deshalb legen wir ein neues Kind-Environment vom Closure Env an.
-
-In diesem neuen Environment binden wir paarweise die Parameter an die übergebenen
-Werte. Falls wir weniger Werte bekommen als Parameter vorhanden sind, füllen wir die
-Liste der Werte noch mit den passenden Defaultwerten der (nicht belegten) Parameter
-auf. Dass diese existieren, stellen wir im vorhergehenden Typechecker-Pass sicher.
-
-Danach interpretieren wir den Funktionskörper. Dies ist ein `BlockStmt`, und wir
-hatten in L-Var in `exec()` ungefähr diesen Code dafür:
-
-``` java
-    case BlockStmt(List<Stmt> s) -> {
-        env = new Env(env);
-        s.forEach(this::exec);
-        env = env.parent();
-    }
-```
-
-=\> Hier wird also vor der Ausführung des Funktionskörpers erneut ein Environment
-angelegt, diesmal als Kind des aktuellen Parameter-Environments. Wir haben also die
-Kette `closure env <- parameter env <- body env`. Das müssen wir im Nameresolver
-analog implementieren, damit die Tiefeninformationen stimmen.
-
-Zusammengefasst sieht der Code für das Ausführen einer benutzerdefinierten Funktion
-ungefähr so aus:
+In `check(stmt)` ergänzen wir einen neuen Fall für `ClassDecl`. Für diesen AST-Knoten müssen wir prüfen, ob die Typen der Felder auflösbar sind und ob wir nicht versehentlich als Feldtyp die aktuelle Klasse benutzt haben. Für die Methoden können wir einfach den bereits existierenden `check(FunDecl)` wiederverwenden. Zusätzlich brauchen wir später bei den Expressions die aktuelle Klasse, deshalb legen wir im Typechecker einen kleinen Stack an und pushen die aktuelle ClassDecl am Anfang auf den Stack und am Ende der Behandlung nehmen wir sie wieder herunter:
 :::
 
-``` java
-protected Value apply(FunVal fn, List<Value> args) {
-    Env previous = env;
-    env = new Env(fn.closureEnv());  // parameter scope
+```java
+protected Deque<ClassDecl> classStack = new ArrayDeque<>();
 
-    // fill args list with default params (if needed)
-    List<Value> as = Stream.concat(args.stream(), fn.params().stream().skip(args.size())
-                        .map(VarDecl::init).map(Optional::orElseThrow).map(this::eval)
-                     ).toList();
-
-    // bind args to params in current env (parameter scope)
-    for (int i = 0; i < as.size(); i++)
-        env.define(fn.params().get(i).name(), as.get(i));
-
-    // evaluate body (second scope - function scope)
-    exec(fn.body());
-
-    env = previous;
-    return UNIT;
-}
-```
-
-::: notes
-Der Body einer Funktion ist ein `BlockStmt` - die Auswertung ergibt keinen Wert, den
-wir zurückliefern könnten. Das müssen wir im nächsten Schritt noch ändern.
-:::
-
-# Umgang mit Rückgabewerten
-
-::: notes
-Es gibt verschiedene Möglichkeiten, einen Rückgabewert aus einem Funktionsaufruf
-zurückzugeben. In Lispy haben wir `return` über ein `ReturnStmt` modelliert, also
-ein Statement, welches im Interpreter mit `exec()` ausgewertet wird und dabei keinen
-Wert ergibt. Damit können wir nicht einfach den Rückgabewert der Auswertung nutzen
-(es gibt keinen).
-
-In Anlehnung an die Konzepte in [@Nystrom2021] werden wir Exceptions der Hostsprache
-nutzen. Prinzipiell ist es nicht ratsam, Exceptions für Kontrollfluss zu
-missbrauchen, aber in diesem Fall führt das zu einer überraschend einfachen Lösung
-im Interpreter.
-
-Schritt 1: Wir definieren eine neue Exception, die ein `Value` kapseln kann:
-
-``` java
-public class ReturnSignal extends RuntimeException {
-    public Value value;
-
-    public ReturnSignal(Value v) {
-        value = v;
-    }
-
-    public Value value() {
-        return value;
-    }
-}
-```
-:::
-
-::: slides
-``` java
-public class ReturnSignal extends RuntimeException { public Value value; }
-```
-:::
-
-\smallskip
-\pause
-
-::: notes
-Schritt 2: Beim Interpretieren eines `ReturnStmt` lösen wir diese Exception aus und
-verpacken darin den berechneten Rückgabewert:
-:::
-
-``` java
-@Override protected void exec(Stmt stmt) {
-    switch (stmt) {
-        case ReturnStmt(Expr e) -> throw new ReturnSignal(eval(e));
-        // ...
-        default -> super.exec(stmt);
-    }
-}
-```
-
-\smallskip
-\pause
-
-::: notes
-Schritt 3: Im `CallExpr` müssen wir diese Exception fangen:
-:::
-
-``` java
-protected Value apply(FunVal fn, List<Value> args) {
-    // ...
-    try { exec(fn.body()); }
-    catch (ReturnSignal ret) { return ret.value(); }
-    finally { env = previous; }
-    return UNIT;
-}
-```
-
-:::: notes
-Wenn beim Ausführen des Funktionskörpers die neue `ReturnSignal` geworfen wurde,
-dann fangen wir sie und geben den darin verpackten Wert als Ergebnis des
-Funktionsaufrufs zurück. Wenn der Funktionskörper ohne ausgeführtes `return` endet -
-wie es bei einer void-Funktion vorgesehen ist - liefern wir `UNIT` zurück.
-
-In jedem Fall müssen wir das Environment auf das vor dem Funktionsaufruf geltende
-zurücksetzen. Das kann man in Java prima mit dem `finally` erledigen.
-
-::: tip
-Bei der Interpretation eines `BlockStmt` haben wir eine ähnliche Situation, wo wir
-ein neues Environment erzeugen, dann die Statements untersuchen bzw. ausführen und
-schließlich das Environment wieder auf das ursprüngliche Environment zurücksetzen
-müssen.
-
-Auch hier *könnten* wir sicherheitshalber mit `try`/`finally` arbeiten - aber es ist
-hier nicht notwendig, da wir das `ReturnSignal` nur bei einem Funktionsaufruf
-erwarten und dort garantiert das Environment aufräumen.
-
-Wenn im `BlockStmt` eine Exception auftritt, haben wir einen echten Fehler in
-unserem Interpreter. Da wir aber keine Fehlerbehandlung aufgebaut haben und den
-kompletten Interpreter im Fehlerfall einfach abbrechen, lohnt sich auch das
-Aufräumen der Environments nicht und macht nur den Code unübersichtlich.
-:::
-::::
-
-# Spiegeln der Scope-Kette im Nameresolver
-
-::: notes
-Im Nameresolver berechnen wir für Namen bei der Auflösung die Tiefe in der
-Scope-Kette. Damit das später zur Tiefe in der Environment-Kette im Interpreter
-passt, muss man hier das Vorgehen mit den Scopes spiegeln!
-:::
-
-``` java
-@Override protected void resolve(Stmt stmt) {
-    sema.symbols.put(stmt, scope);
-
-    switch (stmt) {
-        case FunDecl(var name, var type, var params, var body) -> {
-            scope.bind(name, stmt);
-            resolve(type);
-
-            beginScope(); // first scope: parameter scope
-            params.forEach(this::resolve);
-
-            resolve(body); // produces second scope for body
-
-            endScope();
-        }
-        default -> super.resolve(stmt);
-    }
-}
-```
-
-# Typechecker: Prüfen von Return nur in Funktionen
-
-:::: notes
-Der Typechecker stellt zusätzlich sicher, dass `return` nicht außerhalb von
-Funktionen auftritt.
-
-::: tip
-Dies kann man prinzipiell auch bereits im Nameresolver tun (und im Video wird es
-auch noch so demonstriert), aber im Typechecker braucht man für die Prüfung des Typs
-von `ReturnStmt` den Rückgabetyp der aktuellen Funktion und muss damit ohnehin den
-Trick mit dem lokalen Funktionen-Stack aufbauen. Also bietet es sich an, die Prüfung
-"*Steht das `return` wirklich innerhalb einer Funktion?*" ebenfalls im Typechecker
-anzusiedeln. Damit bleibt der Nameresolver schlanker ...
-:::
-
-Der Typechecker muss sich dazu merken, ob er gerade eine Funktion verarbeitet. Dies
-kann man mit einem kleinen Hilfsstack erreichen: Vor dem Verarbeiten des `FunDecl`
-pusht man den Rückgabetyp der gerade betrachteten Funktion auf den Stack und holt es
-anschließend wieder herunter:
-::::
-
-``` java
-    Deque<Type> funStack; // new field in TypeCheckerLfun
-```
-
-\smallskip
-
-``` java
-    // in check(Stmt stmt), case FunDecl:
-    // ...
-    funStack.push(type); // NEW: for ReturnStmt
-    params.forEach(this::check);  check(body);
-    funStack.pop(); // NEW: for ReturnStmt
-```
-
-\smallskip
-
-``` java
-    // in check(Stmt stmt):
-    case ReturnStmt(Expr e) -> {
-        if (funStack.isEmpty()) throw new RuntimeException("return outside function");
-        checkTypes(funStack.peek(), check(e));
-    }
-```
-
-::: notes
-Damit prüft der Typechecker den Typ der Expression im `ReturnStmt` und vergleicht
-diesen mit dem deklarierten Rückgabetyp der Funktion, und außerdem prüft der
-Typchecker, ob das `ReturnStmt` nur innerhalb von Funktionen auftaucht.
-
-Weitere sinnvolle Prüfungen, etwa dass es auf jedem Pfad durch die Funktion ein
-`return` gibt oder dass pro Pfad nicht mehrere `return` auftreten, lassen wir in
-Lispy weg. Die dafür notwendige Kontrollflussanalyse würde den Rahmen unseres Moduls
-deutlich sprengen.
-:::
-
-# Hoisting von Funktionen
-
-::: notes
-Hoisting macht pro Scope die Funktionsdefinitionen vorab bekannt, bevor irgendwelche
-Namen aufgelöst werden. Auf diese Weise kann man das Problem bei sich gegenseitig
-aufrufenden Funktionen umgehen, dass mindestens ein Aufruf passiert (und geprüft
-bzw. ausgeführt werden muss), bevor die Definition verarbeitet wurde.
-
-Im Prinzip müssen wir dazu nur beim Betreten eines Scopes über alle Statements in
-diesem Scope gehen, und für alle `FunDecl` das `scope.bind()` im Nameresolver bzw.
-`env.define()` im Interpreter ausführen.
-
-Wir haben in unserer Modellierung zwei solche Stellen: (a) in der Einstiegsmethode,
-und (b) beim Verarbeiten des `BlockStmt`.
-
-Für den `NameResolverLfun` könnte das so aussehen:
-:::
-
-``` java
-@Override public SemaInfo resolve(List<Stmt> stmts, SemaInfo semaInfo) {
-    hoistFunctions(stmts, semaInfo.globalScope); // pseudo forward declarations
-    return super.resolve(stmts, semaInfo);
-}
-```
-
-``` java
-    case FunDecl(var name, var type, var params, var body) -> {
-        // scope.bind(name, stmt) already done via hoistFunctions()
-        // ... (rest of case FunDecl remains as is)
-    }
-```
-
-``` java
-    case BlockStmt(List<Stmt> s) -> {
-        beginScope();
-        hoistFunctions(s, scope); // pseudo forward declarations
-        s.forEach(this::resolve);
-        endScope();
-    }
-```
-
-::: slides
-# Hoisting von Funktionen (cnt.)
-:::
-
-``` java
-protected void hoistFunctions(List<Stmt> stmts, Scope scope) {
-    for (Stmt s : stmts)
-        if (s instanceof FunDecl f)
-            scope.bind(f.name(), s);
-}
-```
-
-:::: notes
-Im `InterpreterLfun` gehen wir ähnlich vor, nur definieren wir hier das `FunVal` im
-aktuellen Environment:
-
-``` java
-public class InterpreterLfun extends InterpreterLif {
-    /** entry point */
-    public Value interpret(List<Stmt> stmts, SemaInfo semaInfo) {
-        hoistFunctions(stmts, semaInfo.globalEnv); // pseudo forward declarations
-        return super.interpret(stmts, semaInfo);
-    }
-
-    @Override
-    protected void exec(Stmt stmt) {
-        switch (stmt) {
-            case FunDecl _ -> {
-                // env.define(name, new FunVal(params, body, env)) already done via hoistFunctions()
-            }
-
-            case BlockStmt(List<Stmt> s) -> {
-                env = new Env(env);
-                hoistFunctions(s, env); // pseudo forward declarations
-                s.forEach(this::exec);
-                env = env.parent();
-            }
-
-            // ...
-
-            default -> super.exec(stmt);
-        }
-    }
-
-    protected void hoistFunctions(List<Stmt> stmts, Env env) {
-        for (Stmt s : stmts)
-            if (s instanceof FunDecl(var name, var type, var params, var body))
-                env.define(name, new FunVal(params, body, env));
-    }
-
-    // ...
-}
-```
-
-::: important
-Hoisting kann verändern, bei welcher Deklaration ein Namenskonflikt auffällt und auf
-welche Deklaration die Fehlermeldung verweist.
-
-Angenommen, in einem Scope wird zunächst eine Variable `foo` und später eine
-Funktion `foo` definiert. Ohne Hoisting würde zuerst die Variable gebunden. Beim
-Verarbeiten der Funktionsdeklaration würde der Resolver dann eine doppelte Belegung
-feststellen und den Fehler der Funktionsdeklaration zuordnen. Mit Hoisting wird die
-Funktion bereits beim Betreten des Scopes gebunden. Wenn der Resolver anschließend
-die Variablendeklaration verarbeitet, erkennt er dort die doppelte Belegung und
-meldet den Fehler an der Variablendeklaration. Der Konflikt bleibt derselbe;
-lediglich die Reihenfolge der Bindungen - und damit gegebenenfalls die Zuordnung der
-Fehlermeldung - ändert sich.
-:::
-::::
-
-# Typechecker: Details zum Funktionsaufruf, Defaultparameter
-
-::: notes
-Im Typechecker müssen wir `check(Stmt)` um neue Fälle für `FunDecl` und `ReturnStmt`
-ergänzen. Die konkrete Umsetzung ist nicht weiter schwierig und verbleibt als Übung
-für die geneigte Leserin.
-
-Dann können wir uns um die Funktionsaufrufe `CallExpr` kümmern. Dort müssen wir zwei
-Fälle unterscheiden: Aufruf direkt mit dem Funktionsnamen: `(foo 42)`, und Aufruf
-über eine Expression, die zu einer Funktion evaluiert: `((makeAdder 5) 3)`. Bei der
-ersten Variante ist der Callee eine `VarExpr`, zu der während der Namensauflösung im
-Sidetable als Deklarationsknoten die passende `FunDecl` im AST gespeichert wurde. In
-der zweiten Variante haben wir eine (beliebige) `Expr`, deren Typ sich zu unserem
-neuen `FunType` auflösen muss.
-
-Wir erweitern zunächst die Prüfung einer `VarExpr` und liefern für Funktionsaufrufe
-über den Funktionsnamen `(foo 42)` den zur `FunDecl` passenden `FunType` zurück:
-:::
-
-``` java
-    case VarExpr e -> {
-        Stmt decl = sema.decls.get(e).decl();
-        yield switch (decl) {
-            case FunDecl f -> funType(f); // (foo ...)
-            default -> super.check(e);  // normal variables
-        };
-    }
-```
-
-::: notes
-Wir hatten im `TypeCheckerLif` die `VarExpr` geprüft - dort musste im Sidetable zu
-dem `VarExpr`-Knoten eine `VarDecl` gespeichert sein, aus der wir den Typ der
-Variablen ablesen konnten.
-
-Der Callee von Funktionsaufrufen kann eine `VarExpr` sein: `(foo ...)` - hier wäre
-`foo` eine `VarExpr("foo")`. Wenn wir diesen Knoten im Sidetable auflösen und die
-zugehörige `FunDecl` bekommen, können wir diese in als `FunType` neu verpackt
-zurückliefern. Anderenfalls delegieren wir wie üblich weiter an die Superklasse.
-
-``` java
-protected FunType funType(FunDecl f) {
-    List<Type> params = f.params().stream().map(VarDecl::type).toList();
-    return new FunType(params, f.type());
-}
-```
-
-Dann können wir die Prüfung einer `CallExpr` formulieren:
-:::
-
-``` java
-    case CallExpr(Expr callee, List<Expr> args) -> {
-        Type calleeType = check(callee);
-        if (!(calleeType instanceof FunType(List<Type> params, Type ft)))
-            throw new RuntimeException("call: function expected,");
-        if (callee instanceof VarExpr v && sema.decls.get(v).decl() instanceof FunDecl f)
-            checkArgsWithDefaults(args, f.params()); // use default params if needed
-        else checkFullArguments(args, params); // no default params in closures
-
-        yield ft;
-    }
-```
-
-:::: notes
-Wir lösen als erstes den Callee auf. Da wir in einem Funktionsaufruf sind, muss das
-einen Funktionstyp (`FunType`) liefern. Anderenfalls würden wir versuchen,
-beispielsweise eine Integer-Variable wie eine Funktion aufzurufen.
-
-Wenn der Callee eine `VarExpr` ist, haben wir im Sidetable vom Nameresolver her dazu
-eine `FunDecl` gespeichert. In diesem Fall rufen wir die Funktion direkt über den
-Namen auf: `(foo 3 4)`. Da wir hier Zugriff auf den `FunDecl`-Knoten mit den
-Parameterdefinitionen haben, können wir hier bei Bedarf die Defaultparameter nutzen.
-Die übergebenen Argumente müssen vom Typ her zu den Parametern passen - wir prüfen
-dies von links her in der Parameterliste.
-
-Anderenfalls rufen wir vermutlich gerade eine Closure auf. Hier kennen wir nur den
-`FunType` und nicht die `FunDecl` (die war irgendwo in einem lokalen Kind-Scope, den
-wir hier nicht sehen). In diesem Fall fehlen uns die Informationen zu
-Defaultparametern, weshalb die Argumentliste exakt so lang sein muss wie die
-Parameterliste. Zusätzlich müssen die Typen komplett paarweise kompatibel sein (kein
-Auffüllen fehlender Argumente mit Defaultwerten).
-
-Jetzt brauchen wir nur noch einige kleine Hilfsmethoden, um das Prüfen der Argumente
-vs. Parameter zu erledigen:
-
-``` java
-protected void checkArgsWithDefaults(List<Expr> args, List<VarDecl> params) {
-    // #args > #params is an error
-    if (args.size() > params.size()) throw new RuntimeException("arguments in funcall exceed params in fundecl");
-
-    // remaining params must have init expression (default value)
-    boolean missingInit = params.stream().skip(args.size()).map(VarDecl::init).anyMatch(Optional::isEmpty);
-    if (missingInit) throw new RuntimeException("found at least one remaining param w/o init expression");
-
-    // check matching types: args vs. params (from left side of params)
-    List<Type> paramTypes = params.stream().limit(args.size()).map(VarDecl::type).toList();
-    checkFullArguments(args, paramTypes);
-}
-
-protected void checkFullArguments(List<Expr> args, List<Type> params) {
-    // #args != #params is an error
-    if (args.size() != params.size()) throw new RuntimeException("call to closure: need as many args as params");
-
-    // check matching types: args vs. params
-    for (int i = 0; i < args.size(); i++) {
-        Type param = check(params.get(i)); // param: check for class types
-        Type arg = check(args.get(i)); // arg: type of expr
-        checkTypes(param, arg); // compare types: expected=param, actual=arg
-    }
-}
-```
-
-::: tip
-Die Operation `skip(n)` in einem Stream überspringt die ersten `n` Elemente. Die
-weiteren Operationen arbeiten dann nur auf den verbleibenden Elementen (bzw. werden
-nicht ausgeführt, falls der Stream durch `skip()` leer geworden ist).
-
-Die Operation `limit(n)` betrachtet umgekehrt nur die ersten `n` Elemente im Stream.
-
-In `checkFullArguments()` prüfen wir zunächst, ob die Längen der Parameterliste und
-der Argumentliste gleich sind. Falls ja, prüfen wir die Typen von Parametern und
-Argumenten paarweise. Diese Funktion wird beim Prüfen von Closures genutzt, weil
-hier an der Aufrufstelle nur das `FunType` bekannt ist und Informationen über
-mögliche Defaultparameter fehlen.
-
-In `checkArgsWithDefaults()` haben wir den Fall, dass wir bei Bedarf Defaultwerte
-nutzen können. Wir schließen zunächst aus, dass wir mehr Argumente als
-Funktionsparameter haben. Weniger Argumente als Funktionsparameter sind ok, solange
-wir für die restlichen Parameter Defaults haben. Wir skippen entsprechend so viele
-Parameter, wie wir Argumente bekommen haben, und prüfen für die restlichen
-Parameter, ob der Initialisierungsausdruck gesetzt ist. Wenn das erfüllt ist, müssen
-wir nun nur noch die vorhanden Argumente mit den dazugehörigen Parametern paarweise
-prüfen (deshalb das `limit()` auf die Anzahl der Argumente).
-:::
-::::
-
-::: notes
-# Defaultwerte im Interpreter für Funktionen
-
-Wir haben bisher für unsere Typen passende Defaultwerte im Interpreter definiert;
-beispielsweise nutzt unser Lispy-Interpreter für nicht initialisierte
-`int`-Variablen den Wert 0.
-
-Für `void` haben wir oben bereits einen passenden Wert definiert: `UNIT`.
-
-Für den `FunType` wird es spannender. Wir haben im `FunType` die Liste der
-Parametertypen und den Rückgabetyp der Funktion. Wir müssen nun ein `Value` bauen,
-welches kompatibel zu `Callable` ist und bei einem Aufruf im Interpreter nichts tut
-(eine [*NOOP*](https://de.wikipedia.org/wiki/Nulloperation) realisiert). Die
-Rückgabe können wir aus dem Defaultwert für den Rückgabetyp im `FunType` bestimmen:
-
-``` java
 @Override
-protected Value defaultFor(Type t) {
-    if (t == VOID) return UNIT;
-    if (t instanceof FunType ft) return (NativeFunVal) _ -> defaultFor(ft.type());
-    return super.defaultFor(t);
+protected void check(Stmt stmt) {
+    switch (stmt) {
+        case ClassDecl cls -> {
+            classStack.push(cls); // for ThisExpr
+            cls.fields().forEach(this::checkNonRecursiveField);
+            cls.methods().forEach(this::check);
+            classStack.pop();
+        }
+
+        default -> super.check(stmt);
+    }
 }
 ```
 
-Unabhängig von den übergebenen Argumenten liefert der Lambda-Ausdruck stets den
-Defaultwert für den Rückgabetyp der Funktion.
-
-Damit sollte dann beispielsweise das Programm
-
-``` clojure
-(def x : ((int) -> int))
-(x 1)
-```
-
-den Default für `int` liefern (eine 0), und
-
-``` clojure
-(def x : (() -> void))
-(x)
-```
-
-sollte `UNIT` liefern (der Default für `void`).
+::: notes
+::: tip
+Wenn es ein `AssignStmt` gibt (etwa in Mini-C++), dann muss in `check(stmt)` die bereits seit L-Var existierende Behandlung ergänzt werden: In L-Var kannten wir nur Variablen (also `VarExpr`) als Zuweisungsziel, jetzt
+kann das auch eine `MemberAccessExpr` sein, die zu einer `VarExpr` auflösen sollte (also ein Feld) - anderenfalls hätten wir beispielsweise eine Methode oder andere ungeeignete Elemente als Zuweisungsziel, was wir hier verhindern müssen.
 :::
+:::
+
+# Typechecker: Prüfung der Klassentypen
+
+::: notes
+Ein Klassentyp ist eigentlich nur ein Wrapper um einen Namen (`String`). Im Nameresolver haben wir zu diesem Namen einen Deklarationsknoten
+aufgelöst und im Sidetable `typeDecls` festgehalten. Jetzt müssen wir schauen, dass dieser Deklarationsknoten tatsächlich eine `ClassDecl` ist ...
+
+Zusätzlich müssen wir im Typechecker zwei unterschiedliche `ClassType`-Knoten im AST vergleichen können. Es kann ja vorkommen, dass an unterschiedlichen Stellen
+im Programm auf die selbe Klasse verwiesen wird, beispielsweise wenn zwei Variablen der Klasse `C` angelegt werden, gibt es im AST zwei verschiedene `ClassType("C")`-Knoten.
+Bei der Namenauflösung wurde für beide ein Deklarationsknoten gefunden und im Sidetable `typeDecls` festgehalten - hoffentlich bei beiden dieselbe `ClassDecl` von `C` (das prüfen wir jetzt).
+
+Dazu reicht es nicht, einfach die
+gekapselten Strings zu vergleichen, sondern wir müssen das zugehörige `ClassDecl` finden und auf Objektgleichheit prüfen. Prinzipiell könnten wir
+dazu über den Sidetable `typeDecls` gehen und für beide `ClassType`-Knoten jeweils die `ClassDecl` herausfischen und diese dann vergleichen. Das passiert leider relativ
+oft, sodass es sich lohnt, beim Auflösen der `ClassType` ein neues Objekt anzulegen und dort die `ClassDecl` mit zu speichern.
+:::
+
+```java
+record ResolvedClassType(String name, ClassDecl declaration) implements Type {}
+```
+
+```java
+@Override
+protected Type check(Type syntaxType) {
+    if (syntaxType instanceof ResolvedClassType) return syntaxType;
+
+    if (syntaxType instanceof ClassType ct) {
+        Stmt decl = sema.typeDecls.get(ct).decl();
+        if (decl instanceof ClassDecl clsDecl) return new ResolvedClassType(clsDecl);
+        throw new RuntimeExpeception("unresolved class type");
+    }
+
+    return super.check(syntaxType);
+}
+
+@Override
+protected void sameType(Type expected, Type actual) {
+    if (expected instanceof ResolvedClassType a && actual instanceof ResolvedClassType b) {
+        if (a.declaration() != b.declaration())
+            throw new RuntimeExpeception("mismatch in classdecl nodes");
+        return;
+    }
+    if (expected instanceof ClassType || actual instanceof ClassType)
+        throw new RuntimeExpeception("(internal) unresolved class type in comparison");
+    super.sameType(expected, actual);
+}
+```
+
+::: notes
+**Anmerkung**: Den `ResolvedClassType` nutzen wir aber nur intern im Typechecker für die Typprüfungen.
+:::
+
+
+# Typprüfen der neuen Expressions
+
+::: notes
+Wir haben drei neue Expression in L-Class: `ThisExpr`, `ObjExpr` und `MemberAccessExpr`. Die ersten beiden
+sind relativ einfach in der Typprüfung:
+
+Eine `ThisExpr` kapselt nichts. Aber wir müssen prüfen, ob wir aktuell in einer Klasse und in einer Methode sind - d.h.
+der neue Klassenstack `classStack` und der in L-Fun angelegte Funktionsstack `funStack` dürfen beide nicht leer sein. Zusätzlich muss die
+aktuell oben im Klassenstack liegende `ClassDecl` exakt die sein, die der Nameresolver für diesen `ThisExpr`-Knoten im Sidetable `thisDecls`
+abgelegt hat. (Dies sollte an sich, wenn wir im Nameresolver keinen Fehler gemacht haben, automatisch gelten.)
+
+Eine `ObjExpr(ClassType klass, List<FieldInit> fields)` hat einen `ClassType`. Den lösen wir über `check(klass)` auf und
+bekommen ein `ResolvedClassType` mit dem zugehörigen `ClassDecl`-Knoten. Darin haben wir die Liste der in der Klasse
+deklarierten Felder samt ihrer Typen - jetzt müssen wir nur noch die Liste `fields` (die Initialisierungsausdrücke) durchgehen und schauen, (a) dass in `fields`
+kein Name mehrfach vorkommt, (b) dass die Namen den Feldnamen entsprechend, und (c) dass schließlich die Typen der Init-Ausdrücke
+(per `check()` auswerten) den deklarierten Feldtypen entspricht.
+
+Die `MemberAccessExpr` ist dagegen interessanter:
+:::
+
+```java
+// MemberAccessExpr(Expr receiver, String memberName)
+case MemberAccessExpr mae -> {
+    ClassDecl staticClass = lookupClass(mae.receiver());
+    Stmt member = lookupMember(staticClass, mae.memberName());
+    sema.memberDecls.put(mae, member);
+
+    yield switch (member) {
+        case VarDecl field -> check(field.type()); // obj.x & obj.x=42;
+        case FunDecl method -> { // obj.m()
+            recordStaticTargetIfAny(mae, method, staticClass); // empty hook
+            yield funTypeFor(method);
+        }
+        default -> throw new RuntimeException("(internal) unsupported member");
+    };
+}
+```
+
+::: notes
+Wir haben drei verschiedene Stellen, wo uns eine `MemberAccessExpr` begegnen kann: (a) lesend in einem Ausdruck, (b) schreibend als Ziel in einer Zuweisung, und (c) als Methodenaufruf.
+Zusätzlich ist der "Receiver" der `MemberAccessExpr` eine Expression, die wir sich zu einer Klasse (`ClassDecl`) auflösen lassen muss: `check(receiver)` liefert
+den `ResolvedClassType` mit der verpackten `ClassDecl`. Die ist oben im Beispiel in der Methode `lookupClass()` verpackt.
+
+Dann müssen wir das Member mit dem angegebenen Namen in der Klasse suchen. Die `ClassDecl` hat eine `List<VarDecl>` mit Feldern und eine `List<FunDecl>` mit Methoden. Wir hatten bereits
+geprüft, dass keine Membernamen mehrfach vorkommen, d.h. wir können jetzt einfach nacheinander durch die Liste der Felder und dann durch die Liste der Methoden gehen und nach dem Namen suchen.
+Das ist in die Methode `lookupMember()` verpackt. Das Ergebis ist der Deklarationsknoten im AST des gefundenen Members, also eine `VarDecl` bei einem Feld bzw. eine `FunDecl` bei einer Methode.
+Dieses Ergebnis legen wir im neuen Sidetable `memberDecls` für ab, damit wir später diese Auflösung nicht erneut machen müssen.
+
+::: tip
+Die beiden Methoden `lookupClass()` und `lookupMember()` sind mit Blick auf die nächste Sprachstufe L-Inherit bereits als Hilfsmethoden ausgelagert. Damit ersparen wir uns später das Refactoring - wenn nämlich Vererbung
+im Spiel ist, ist die Auflösung der Klasse und der Member etwas komplexer als hier in L-Class. Wir können die beiden Methoden in L-Inherit dann einfach überschreiben und haben damit automatisch die neue Funktionalität und müssen den `case` nicht noch einmal wiederholen.
+:::
+
+Unsere Member sind entweder ein Feld (`VarDecl`) oder eine Methode (`FunDecl`). Zum Fortsetzen der Typprüfung müssen wir bei einem Feld noch den Typ des Feldes prüfen, d.h. bei einem `ClassType`, ob der Name tatsächlich zu einer Klasse gehört. Bei einer Methode rufen wir eine in L-Class **leere** Hook-Methode auf, die wir später in L-Inherit überschreiben und dort mit Leben füllen. Dann nutzen wir die in L-Fun definierte Hilfsfunktion, um die Funktionsparameter und den Rückgabetyp zu prüfen und ein passendes `FunType` zu erzeugen:
+
+
+```java
+protected FunType funTypeFor(FunDecl fn) {
+    return new FunType(fn.params().stream().map(VarDecl::type).map(this::check).toList(),
+                       check(fn.type()));
+}
+```
+
+In L-Fun hatten wir diesen Schnipsel direkt in einem `case` im Typechecker drin, für die Wiederverwendung lagern wir es dort in eine Methode aus (kleines Refactoring).
+
+Damit haben wir den Typ des Members (für einen Feldzugriff und einen Methodenzugriff) bestimmt und zurückgeliefert.
+
+In Lispy haben wir glücklicherweise keine Zuweisungen. Aber falls es Zuweisungen in der Sprache gäbe, müsste `check(stmt)` der `case` für das `AssignStmt` ergänzt
+werden und den dann in L-Var implementierten Basisfall (linke Seite der Zuweisung ist eine Variable) ergänzen: Wenn auf der linken Seite der Zuweisung eine `MemberAccessExpr` auftaucht, sollte
+im Sidetable `memberDecls` zu dieser `MemberAccessExpr` besser ein `VarDecl` gespeichert sein! Sonst würden wir versuchen, einer Funktion etwas zuzuweisen, in C++ etwa so `obj.m() = 7;` (autsch!).
+:::
+
+
+
+
+
 
 # Wrap-Up
 TODO: anpassen
@@ -878,11 +499,7 @@ TODO: anpassen
 
 
 ::: readings
-TODO: anpassen
-
-In [@Nystrom2021] kann man in Kapitel 10 "Functions" nachlesen. Auch die
-Darstellungen in [@Siek2023python] in Kapitel 8 "Functions" und Kapitel 9 "Lexically
-Scoped Functions" sind sehr hilfreich.
+In [@Nystrom2021] kann man in Kapitel 12 "Classes" nachlesen. Wir werden allerdings einige Stellen etwas anders handhaben als im Buch.
 :::
 
 ::: outcomes

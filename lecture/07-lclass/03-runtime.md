@@ -511,11 +511,7 @@ TODO: anpassen
     `BuiltinFunDef`
 
 ::: readings
-TODO: anpassen
-
-In [@Nystrom2021] kann man in Kapitel 10 "Functions" nachlesen. Auch die
-Darstellungen in [@Siek2023python] in Kapitel 8 "Functions" und Kapitel 9 "Lexically
-Scoped Functions" sind sehr hilfreich.
+In [@Nystrom2021] kann man in Kapitel 12 "Classes" nachlesen. Wir werden allerdings einige Stellen etwas anders handhaben als im Buch.
 :::
 
 ::: outcomes
