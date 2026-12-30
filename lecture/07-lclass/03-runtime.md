@@ -32,11 +32,31 @@ ist ein Vertrag, den die native Implementierung einhalten muss.
 
 # Definition von Klassen
 
-ClassDecl, ClassType
+Erinnerung: `ClassDecl(String name, List<VarDecl> fields, List<FunDecl> methods)`, plus Code-Beispiel
+
+Erinnerung: `ClassType(String name)`, plus Code-Beispiel
+
 
 # Modellierung von Klassen zur Laufzeit
 
-ClassVal vs. InstanceVal
+```java
+record ClassVal(Map<String, VarDecl> fields,
+                Map<String, Callable> methods) implements Value {
+
+    public ClassVal() { this(new HashMap<>(), new HashMap<>()); }
+}
+```
+
+```java
+record InstanceVal(ClassVal klass, Map<String, Value> fields) implements Value {
+
+    public InstanceVal(ClassVal klass) { this(klass, new HashMap<>()); }
+}
+```
+
+::: notes
+:::
+
 Mechanismus, Bild
 
 # Interpretieren der Klassendefinition
@@ -50,7 +70,6 @@ protected void exec(Stmt stmt) {
             env.define(cls.name(), klass);
             sema.classValues.put(cls, klass);
         }
-
         default -> super.exec(stmt);
     }
 }
@@ -63,7 +82,6 @@ protected ClassVal makeClassVal(ClassDecl cls, ClassVal klass) {
         FunVal methodFn = new FunVal(md.params(), md.body(), env);
         klass.methods().put(md.name(), methodFn);
     }
-
     return klass;
 }
 ```
@@ -77,25 +95,19 @@ protected Value defaultFor(Type type) {
     if (type instanceof ClassType ct) {
         var res = sema.typeDecls.get(ct);
         ClassVal klass = sema.classValues.get((ClassDecl) res.decl());
-
-        throwIf(klass == null, "(internal) class has not been initialized: " + ct.name());
         return createInstance(klass);
     }
-
     return super.defaultFor(type);
 }
 
 protected InstanceVal createInstance(ClassVal klass) {
-    Object payload = createNativePayloadFor(klass);  // empty hook for L-Inherit
-    InstanceVal instance = new InstanceVal(klass, new HashMap<>(), payload);
-    initFields(instance);
-    return instance;
+    return initFields(new InstanceVal(klass));
 }
 
-protected void initFields(InstanceVal instance) {
+protected InstanceVal initFields(InstanceVal instance) {
     for (var field : instance.klass().fields().values())
-        // defaultFor() returns a fresh default value
         instance.fields().put(field.name(), defaultFor(field.type()));
+    return instance;
 }
 ```
 
@@ -109,6 +121,7 @@ protected Value eval(Expr expr) {
             for (FieldInit f : fields) instance.fields().put(f.fieldName(), copyValue(eval(f.value())));
             yield instance;
         }
+        // ...
     }
 }
 ```

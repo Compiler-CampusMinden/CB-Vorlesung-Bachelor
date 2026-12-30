@@ -150,7 +150,7 @@ unsere Pipeline einbauen. Dabei gilt es einige Randbedingungen zu beachten:
 # Namensauflösung einer Klassendeklaration
 
 ::: notes
-Der wichtigste neue Baustein ist die `ClassDecl`. Diesen binden wir im Nameresolver in `resolve(stmt)` als neuen Fall ein:
+Der wichtigste neue Baustein ist die `ClassDecl(String name, List<VarDecl> fields, List<FunDecl> methods)`. Diesen binden wir im Nameresolver in `resolve(stmt)` als neuen Fall ein:
 :::
 
 ``` java
@@ -431,7 +431,7 @@ Die `MemberAccessExpr` ist dagegen interessanter:
 :::
 
 ```java
-    // MemberAccessExpr(Expr receiver, String memberName)
+    // TypeCheckerLclass, check(expr): MemberAccessExpr(Expr receiver, String memberName)
     case MemberAccessExpr mae -> {
         ClassDecl staticClass = lookupClass(mae.receiver());
         Stmt member = lookupMember(staticClass, mae.memberName());
