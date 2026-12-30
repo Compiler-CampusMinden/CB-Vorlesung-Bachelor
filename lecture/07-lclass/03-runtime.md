@@ -40,21 +40,41 @@ Erinnerung: `ClassType(String name)`, plus Code-Beispiel
 # Modellierung von Klassen zur Laufzeit
 
 ```java
-record ClassVal(Map<String, VarDecl> fields,
-                Map<String, Callable> methods) implements Value {
-
-    public ClassVal() { this(new HashMap<>(), new HashMap<>()); }
+public interface ClassValue extends Value {
+    Map<String, VarDecl> fields();
+    Map<String, Callable> methods();
 }
+
+
+public record ClassVal(Map<String, VarDecl> fields, Map<String, Callable> methods)
+    implements ClassValue {}
+
 ```
 
 ```java
-record InstanceVal(ClassVal klass, Map<String, Value> fields) implements Value {
-
-    public InstanceVal(ClassVal klass) { this(klass, new HashMap<>()); }
+public interface InstanceValue extends Value {
+    ClassValue klass();
+    Map<String, Value> fields();
 }
+
+
+public record InstanceVal(ClassValue klass, Map<String, Value> fields)
+    implements InstanceValue {}
 ```
 
 ::: notes
+
+Der Code im Interpreter wird deutlich lesbarer, wenn man den beiden neuen Record-Klassen noch jeweils einen Concenvience-Konstruktor mitgibt:
+
+```java
+    // record ClassVal
+    public ClassVal() { this(new HashMap<>(), new HashMap<>()); }
+
+    // record InstanceVal
+    public InstanceVal(ClassValue klass) { this(klass, new HashMap<>()); }
+```
+
+
 :::
 
 Mechanismus, Bild
@@ -66,7 +86,7 @@ Mechanismus, Bild
 protected void exec(Stmt stmt) {
     switch (stmt) {
         case ClassDecl cls -> {
-            ClassVal klass = makeClassVal(cls, new ClassVal());
+            ClassValue klass = makeClassVal(cls, new ClassVal());
             env.define(cls.name(), klass);
             sema.classValues.put(cls, klass);
         }
@@ -76,7 +96,7 @@ protected void exec(Stmt stmt) {
 ```
 
 ```java
-protected ClassVal makeClassVal(ClassDecl cls, ClassVal klass) {
+protected ClassValue makeClassVal(ClassDecl cls, ClassValue klass) {
     for (var field : cls.fields()) klass.fields().put(field.name(), field);
     for (var md : cls.methods()) {
         FunVal methodFn = new FunVal(md.params(), md.body(), env);
@@ -94,17 +114,17 @@ protected ClassVal makeClassVal(ClassDecl cls, ClassVal klass) {
 protected Value defaultFor(Type type) {
     if (type instanceof ClassType ct) {
         var res = sema.typeDecls.get(ct);
-        ClassVal klass = sema.classValues.get((ClassDecl) res.decl());
+        ClassValue klass = sema.classValues.get((ClassDecl) res.decl());
         return createInstance(klass);
     }
     return super.defaultFor(type);
 }
 
-protected InstanceVal createInstance(ClassVal klass) {
+protected InstanceValue createInstance(ClassValue klass) {
     return initFields(new InstanceVal(klass));
 }
 
-protected InstanceVal initFields(InstanceVal instance) {
+protected InstanceValue initFields(InstanceValue instance) {
     for (var field : instance.klass().fields().values())
         instance.fields().put(field.name(), defaultFor(field.type()));
     return instance;
@@ -117,7 +137,7 @@ protected InstanceVal initFields(InstanceVal instance) {
 protected Value eval(Expr expr) {
     return switch (expr) {
         case ObjExpr(var klass, var fields) -> {
-            InstanceVal instance = (InstanceVal) defaultFor(klass);
+            InstanceValue instance = (InstanceValue) defaultFor(klass);
             for (FieldInit f : fields) instance.fields().put(f.fieldName(), copyValue(eval(f.value())));
             yield instance;
         }
@@ -140,11 +160,11 @@ protected Value eval(Expr expr) {
         }
 
         case MemberAccessExpr mae -> {
-            InstanceVal instance = (InstanceVal) eval(mae.receiver());
+            InstanceValue instance = (InstanceValue) eval(mae.receiver());
             yield switch (sema.memberDecls.get(mae)) {
                 case VarDecl _ -> instance.fields().get(mae.memberName()); // obj.x
-                case FunDecl _ ->
-                    createBoundMethod(instance, mae.memberName(), sema.staticTargets.get(mae)); // obj.m()
+                case FunDecl _ -> createBoundMethod(instance, mae.memberName(),
+                                                    sema.staticTargets.get(mae)); // obj.m()
                 default -> throw error("(internal) unresolved member: " + mae.memberName());
             };
         }
@@ -156,7 +176,7 @@ protected Value eval(Expr expr) {
 
 ::: notes
 ::: tip
-Für das Schreiben in Felder reicht der gezeigte Mechanismus nicht. In L-Var wurde für Mini-C++ ein `AssignStmt`
+Für das **Schreiben in Felder** reicht der gezeigte Mechanismus nicht. In L-Var wurde für Mini-C++ ein `AssignStmt`
 eingeführt, welches auf der linken Seite eine `VarExpr` hatte. In L-Class muss man in `exec(stmt)` einen weiteren
 `case` für `AssignStmt` ergänzen, wo man eine `MemberAccessExpr(Expr receiver, String memberName)` auf der linken Seite erlaubt...
 
@@ -185,19 +205,17 @@ Dies müssen wir noch genauer anschauen.
 :::
 
 ```java
-protected Callable createBoundMethod(InstanceVal self, String name, ClassDecl staticTarget) {
+protected Callable createBoundMethod(InstanceValue self, String name, ClassDecl staticTarget) {
     Callable method = lookupMethod(self, name, staticTarget);
     if (method instanceof FunVal(var params, var body, var closureEnv)) {
         Env methodEnv = new Env(closureEnv);
         methodEnv.define("this", self);
-
         return new FunVal(params, body, methodEnv);
     }
-
     throw error("(internal) unsupported method type: " + method);
 }
 
-protected Callable lookupMethod(InstanceVal receiver, String name, ClassDecl staticTarget) {
+protected Callable lookupMethod(InstanceValue receiver, String name, ClassDecl staticTarget) {
     return receiver.klass().methods().get(name);
 }
 ```
@@ -230,7 +248,7 @@ eine Funktion, die Rückgabe von Werten aus einer Funktion, die Zuweisung ...
 
 Bisher hatten wir nur einfache eingebaute Werte wie `IntVal`, die durch die verwendeten Record-Klassen in Java von sich
 aus immutable sind. Jetzt hantieren wir aber mit Objekten, die über `InstanceVal` repräsentiert sind, und die eigene Felder
-über eine Map haben. Deshalb müssen wir noch einmal zurückgehen und und in den Interpretern für L-Var, L-Fun und jetzt L-Class
+über eine Map haben. Deshalb müssen wir noch einmal zurückgehen und in den Interpretern für L-Var, L-Fun und jetzt L-Class
 die Copy-Semantik mit einbauen.
 :::
 
@@ -268,13 +286,15 @@ protected Value copyValue(Value value) {
 // InterpreterLclass
 @Override
 protected Value copyValue(Value value) {
-    if (value instanceof InstanceVal(var klass, var fields, var payload)) {
-        var fieldsCopy = new HashMap<>(fields);
-        fieldsCopy.replaceAll((key, fieldValue) -> copyValue(fieldValue));
-        return new InstanceVal(klass, fieldsCopy, payload);
-    }
-
+    if (value instanceof InstanceVal(var klass, var fields))
+        return new InstanceVal(klass, copyFields(fields));
     return super.copyValue(value);
+}
+
+protected Map<String, Value> copyFields(Map<String, Value> fields) {
+    var fieldCopy = new HashMap<>(fields);
+    fieldCopy.replaceAll((key, fieldValue) -> copyValue(fieldValue));
+    return fieldCopy;
 }
 ```
 ::: notes

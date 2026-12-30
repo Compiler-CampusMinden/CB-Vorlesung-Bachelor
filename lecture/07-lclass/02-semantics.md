@@ -158,7 +158,7 @@ protected final Deque<Set<Stmt>> memberDeclContexts = new ArrayDeque<>();
 
 @Override
 protected void resolve(Stmt stmt) {
-    sema.symbols.put(stmt, scope); // TODO -> to be deleted
+    sema.symbols.put(stmt, scope);
 
     switch (stmt) {
         case ClassDecl cls -> {
@@ -168,7 +168,7 @@ protected void resolve(Stmt stmt) {
             // check for duplicate member names
             beginScope();
             hoistFunctions(cls.methods(), scope); // try to bind method in scope, avoid duplicates
-            cls.fields().forEach(this::resolve); // try to bind field in scope, avoid duplicates
+            cls.fields().forEach(this::resolve);  // try to bind field in same scope, avoid duplicates
             endScope();
 
             // resolve remaining method structure: params and method body
@@ -306,7 +306,7 @@ public class SemaInfo {
 
     public Map<MemberAccessExpr, Stmt> memberDecls = new IdentityHashMap<>();
 
-    public Map<ClassDecl, ClassVal> classValues = new IdentityHashMap<>();
+    public Map<ClassDecl, ClassValue> classValues = new IdentityHashMap<>();
 
     // ...
 }
@@ -320,7 +320,7 @@ Nun brauchen wir das auch für `ThisExpr` und `ClassType`.
 Für den Typechecker und Interpreter ist es wichtig, für eine `MemberAccessExpr` festhalten zu können, wohin der Member-Name aufgelöst wurde (Deklarationsknoten im AST). Dann muss diese Auflösung nicht immer wieder vorgenommen werden. Dies wird
 normalerweise die `VarDecl` des Feldes oder die `FunDecl` einer Methode in einer Klasse sein. Der gefundene AST-Knoten reicht; eine Suchtiefe gibt es nicht, weil wir Member nicht lexikalisch auflösen.
 
-Der Interpreter kann in den meisten Fällen über `varDecls`, `thisDecls` und `typeDecls` das korrekte Environment berechnen und dort die gewünschte Information abrufen oder hinterlegen. Es gibt leider einige wenige Fälle, wo dies nicht klappt. Insbesondere brauchen wir eine Zuordnung von (im Interpreter) verarbeiteten `ClassDecl`-Knoten im AST zu den daraus erzeugten `ClassVal`-Werten im Environment. Dies werden wir noch in [L-Class: Laufzeit](03-runtime.md) genauer sehen.
+Der Interpreter kann in den meisten Fällen über `varDecls`, `thisDecls` und `typeDecls` das korrekte Environment berechnen und dort die gewünschte Information abrufen oder hinterlegen. Es gibt leider einige wenige Fälle, wo dies nicht klappt. Insbesondere brauchen wir eine Zuordnung von (im Interpreter) verarbeiteten `ClassDecl`-Knoten im AST zu den daraus in L-Class neu erzeugten `ClassValue`-Werten im Environment. Dies werden wir noch in [L-Class: Laufzeit](03-runtime.md) genauer sehen.
 :::
 
 
