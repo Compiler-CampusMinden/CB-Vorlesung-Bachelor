@@ -375,7 +375,7 @@ oft, sodass es sich lohnt, beim Auflösen der `ClassType` ein neues Objekt anzul
 :::
 
 ```java
-record ResolvedClassType(String name, ClassDecl declaration) implements Type {}
+public record ResolvedClassType(String name, ClassDecl declaration) implements Type {}
 ```
 
 ```java
