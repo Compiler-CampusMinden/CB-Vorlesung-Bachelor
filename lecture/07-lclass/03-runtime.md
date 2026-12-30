@@ -61,12 +61,12 @@ Für Instanzen wie das Objekt `p` brauchen wir aber zur Laufzeit ebenfalls eine 
 
 ```java
 public interface ClassValue extends Value {
-    Map<String, VarDecl> fields();
+    Map<String, Type> fields();
     Map<String, Callable> methods();
 }
 
 
-public record ClassVal(Map<String, VarDecl> fields, Map<String, Callable> methods)
+public record ClassVal(Map<String, Type> fields, Map<String, Callable> methods)
     implements ClassValue {}
 ```
 
@@ -81,7 +81,8 @@ mit dem Membernamen zugreifen können. Wir hatten bereits geprüft, dass es kein
 Das `ClassVal` repräsentiert
 im Interpreter eine Klassendefinition und wird unter dem Namen der Klasse im aktuellen Environment abgelegt.
 
-Beispiel:
+::: tip
+## Beispiel
 
 ``` clojure
 (defc Point                             ;; ClassDecl("Point", [x], [m])
@@ -91,6 +92,7 @@ Beispiel:
 
 Hier würde ein `ClassVal` mit einer Map `fields` und dem Eintrag `"x"` sowie einer Map `methods` mit dem Eintrag `"m"` erzeugt und
 unter dem Namen `"Point"` im aktuellen Environment definiert.
+:::
 
 Als Vorbereitung für L-Self gibt es ein gemeinsames Interface für Klassen zur Laufzeit: `ClassValue`.
 :::
@@ -162,7 +164,7 @@ im Sidetable fest - es gibt eine Stelle im Interpreter L-Inherit, wo wir exakt d
 
 ```java
 protected ClassValue makeClassVal(ClassDecl cls, ClassValue klass) {
-    for (var field : cls.fields()) klass.fields().put(field.name(), field);
+    for (var fd : cls.fields()) klass.fields().put(fd.name(), fd.type());
     for (var md : cls.methods()) {
         FunVal methodFn = new FunVal(md.params(), md.body(), env);
         klass.methods().put(md.name(), methodFn);
@@ -174,8 +176,8 @@ protected ClassValue makeClassVal(ClassDecl cls, ClassValue klass) {
 ::: notes
 Das Erzeugen eines `ClassVal` ist relativ einfach:
 
-1. Wir bauen aus der Liste der Felder in der `ClassDecl` eine Map, wo wir für jeden Feldnamen die zugehörige `VarDecl` speichern. Wir belassen es hier bei `VarDecl`, weil wir beim Erzeugen von Objekten den Typ des Felds brauchen - prinzipiell könnten wir diesen auspacken und statt der kompletten `VarDecl` speichern.
-2. Die Methoden in der `ClassDecl` werden ebenfalls in eine Map im `ClassValue` überführt. Dabei legen wir aber neue `FunVal` an und übernehmen sowohl die Parameterlisten als auch den Methodenkörper. Außerdem "fangen" wir das aktuelle Environment und geben es den neuen `FunVal` mit. Dies ist wichtig für die spätere Namensauflösung beim Ausführen der Methoden.
+1. Wir bauen aus der Liste der Felder in der `ClassDecl` eine Map, wo wir für jeden Feldnamen den zugehörigen Typ speichern.
+2. Die Methoden in der `ClassDecl` werden ebenfalls in eine Map im `ClassValue` überführt. Dabei legen wir aber neue `FunVal` an und übernehmen sowohl die Parameterlisten als auch den Methodenkörper. Außerdem "fangen" wir das aktuelle Environment (jenes, wo wir gerade die Klasse definieren) und geben es den neuen `FunVal` als Closure-Environment mit. Dies ist wichtig für die spätere Namensauflösung beim Ausführen der Methoden.
 :::
 
 
@@ -207,16 +209,17 @@ protected InstanceValue createInstance(ClassValue klass) {
 }
 
 protected InstanceValue initFields(InstanceValue instance) {
-    for (var field : instance.klass().fields().values())
-        instance.fields().put(field.name(), defaultFor(field.type()));
+    var classFields = instance.klass().fields();
+    for (var fieldName : classFields.keySet())
+        instance.fields().put(fieldName, defaultFor(classFields.get(fieldName)));
     return instance;
 }
 ```
 
 ::: notes
 Bei der Variablendeklarierung `(def p : Point)` laufen wir durch die `VarDecl`-Auswertung (aus L-Var): Da kein Initialisierungsausdruck
-vorhanden ist, wird `defaultFor()` für den Typ von `p`, also `ClassType("Point")`, aufgerufen. Dabei wird ein `InstanceVal` erzeugt, die Map für
-die Felder mit den Feldnamen und dem jeweiligen Defaultwert pro Feld (-typ) gefüllt. Dieses `InstanceVal` wird dann unter dem Namen `p` im Environment abgelegt.
+vorhanden ist, wird `defaultFor()` für den Typ von `p`, also `ClassType("Point")`, aufgerufen. Dabei wird ein `InstanceVal` erzeugt, und die Map für
+die Felder wird mit den Feldnamen und dem jeweiligen Defaultwert pro Feldtyp gefüllt. Dieses `InstanceVal` wird dann unter dem Namen `p` im Environment abgelegt.
 
 Hier kommen uns die Sidetables `typeDecls` und `classValues` zugute: In `typeDecls` haben wir für im Nameresolver für
 den AST-Knoten `ClassType("Point")` das zugehörige Deklarationsstatement sowie die Suchtiefe abgelegt. Mit der Suchtiefe könnten
