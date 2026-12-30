@@ -165,7 +165,7 @@ protected Value eval(Expr expr) {
                 case VarDecl _ -> instance.fields().get(mae.memberName()); // obj.x
                 case FunDecl _ -> createBoundMethod(instance, mae.memberName(),
                                                     sema.staticTargets.get(mae)); // obj.m()
-                default -> throw error("(internal) unresolved member: " + mae.memberName());
+                default -> throw new RuntimeExpeception("(internal) unresolved member");
             };
         }
 
@@ -212,7 +212,7 @@ protected Callable createBoundMethod(InstanceValue self, String name, ClassDecl 
         methodEnv.define("this", self);
         return new FunVal(params, body, methodEnv);
     }
-    throw error("(internal) unsupported method type: " + method);
+    throw new RuntimeExpeception("(internal) unsupported method type");
 }
 
 protected Callable lookupMethod(InstanceValue receiver, String name, ClassDecl staticTarget) {
@@ -276,7 +276,7 @@ protected Value copyValue(Value value) {
         yield switch (fn) {
             case FunVal f -> apply(f, as);
             case NativeFunVal nf -> copyValue(nf.apply(as));  // native fun has no return with copy-semantics
-        default -> throw error("(internal) expected function, found " + fn);
+        default -> throw new RuntimeExpeception("(internal) expected function");
     };
 
 
@@ -300,7 +300,6 @@ protected Map<String, Value> copyFields(Map<String, Value> fields) {
 ::: notes
 Wenn in der Sprache eine Zuweisung existiert, muss das entsprechend dort auch nachgezogen werden.
 :::
-
 
 
 
