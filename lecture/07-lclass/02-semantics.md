@@ -431,21 +431,21 @@ Die `MemberAccessExpr` ist dagegen interessanter:
 :::
 
 ```java
-// MemberAccessExpr(Expr receiver, String memberName)
-case MemberAccessExpr mae -> {
-    ClassDecl staticClass = lookupClass(mae.receiver());
-    Stmt member = lookupMember(staticClass, mae.memberName());
-    sema.memberDecls.put(mae, member);
+    // MemberAccessExpr(Expr receiver, String memberName)
+    case MemberAccessExpr mae -> {
+        ClassDecl staticClass = lookupClass(mae.receiver());
+        Stmt member = lookupMember(staticClass, mae.memberName());
+        sema.memberDecls.put(mae, member);
 
-    yield switch (member) {
-        case VarDecl field -> check(field.type()); // obj.x & obj.x=42;
-        case FunDecl method -> { // obj.m()
-            recordStaticTargetIfAny(mae, method, staticClass); // empty hook
-            yield funTypeFor(method);
-        }
-        default -> throw new RuntimeException("(internal) unsupported member");
-    };
-}
+        yield switch (member) {
+            case VarDecl field -> check(field.type()); // obj.x & obj.x=42;
+            case FunDecl method -> { // obj.m()
+                recordStaticTargetIfAny(mae, method, staticClass);  // empty hook for L-Inherit
+                yield funTypeFor(method);
+            }
+            default -> throw new RuntimeException("(internal) unsupported member");
+        };
+    }
 ```
 
 ::: notes
