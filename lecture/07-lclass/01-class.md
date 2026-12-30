@@ -90,7 +90,7 @@ Das erleichtert das Handling später deutlich ...
 
 In Lispy (und in Mini-C++) verzichten wir auf Initialisierungsausdrücke für Felder.
 
-Dadurch ist die Initialisierung etwas umständlicher: In Lispy muss man die `(object ...)`-Form bei der Objekterzeugung nutzen. In Mini-C++ existiert Zuweisung und man kann die Felder nach der
+Dadurch ist die Initialisierung etwas umständlicher, wenn man andere Werte als die Defaultwerte nutzen möchte: In Lispy muss man die `(object ...)`-Form (s.u.) bei der Objekterzeugung nutzen. In Mini-C++ existiert Zuweisung und man kann die Felder nach der
 Objekterzeugung einzeln nach Wunsch zuweisen.
 
 Aber es erspart auch einiges Kopfzerbrechen, in welchem Scope ein Initialisierungsausdruck nun ausgewertet werden muss. Vor allem später in L-Inherit, wo wir auch Felder der Basisklasse über Vererbung berücksichtigen müssen.
