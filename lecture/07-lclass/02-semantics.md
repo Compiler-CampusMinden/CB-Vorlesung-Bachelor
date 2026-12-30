@@ -439,13 +439,16 @@ Die `MemberAccessExpr` ist dagegen interessanter:
 
         yield switch (member) {
             case VarDecl field -> check(field.type()); // obj.x & obj.x=42;
-            case FunDecl method -> { // obj.m()
-                recordStaticTargetIfAny(mae, method, staticClass);  // empty hook for L-Inherit
-                yield funTypeFor(method);
-            }
+            case FunDecl method -> checkMethodAccess(mae, method, staticClass); // obj.m()
             default -> throw new RuntimeException("(internal) unsupported member");
         };
     }
+```
+
+```java
+protected Type checkMethodAccess(MemberAccessExpr mae, FunDecl method, ClassDecl staticClass) {
+    return funTypeFor(method);
+}
 ```
 
 ::: notes
@@ -459,11 +462,11 @@ Das ist in die Methode `lookupMember()` verpackt. Das Ergebis ist der Deklaratio
 Dieses Ergebnis legen wir im neuen Sidetable `memberDecls` für ab, damit wir später diese Auflösung nicht erneut machen müssen.
 
 ::: tip
-Die beiden Methoden `lookupClass()` und `lookupMember()` sind mit Blick auf die nächste Sprachstufe L-Inherit bereits als Hilfsmethoden ausgelagert. Damit ersparen wir uns später das Refactoring - wenn nämlich Vererbung
+Die drei Methoden `lookupClass()`, `lookupMember()` und `checkMethodAccess()` sind mit Blick auf die nächste Sprachstufe L-Inherit bereits als Hilfsmethoden ausgelagert. Damit ersparen wir uns später das Refactoring - wenn nämlich Vererbung
 im Spiel ist, ist die Auflösung der Klasse und der Member etwas komplexer als hier in L-Class. Wir können die beiden Methoden in L-Inherit dann einfach überschreiben und haben damit automatisch die neue Funktionalität und müssen den `case` nicht noch einmal wiederholen.
 :::
 
-Unsere Member sind entweder ein Feld (`VarDecl`) oder eine Methode (`FunDecl`). Zum Fortsetzen der Typprüfung müssen wir bei einem Feld noch den Typ des Feldes prüfen, d.h. bei einem `ClassType`, ob der Name tatsächlich zu einer Klasse gehört. Bei einer Methode rufen wir eine in L-Class **leere** Hook-Methode auf, die wir später in L-Inherit überschreiben und dort mit Leben füllen. Dann nutzen wir die in L-Fun definierte Hilfsfunktion, um die Funktionsparameter und den Rückgabetyp zu prüfen und ein passendes `FunType` zu erzeugen:
+Unsere Member sind entweder ein Feld (`VarDecl`) oder eine Methode (`FunDecl`). Zum Fortsetzen der Typprüfung müssen wir bei einem Feld noch den Typ des Feldes prüfen und zurückgeben, d.h. bei einem `ClassType` prüfen wir, ob der Name tatsächlich zu einer Klasse gehört. Bei einer Methode müssen wir in L-Class die Typen der Methodenparameter sowie den Rückgabetyp prüfen und ein passendes `FunType` als Rückgabe erzeugen. Da eine Methode einfach eine Funktion ist, nutzen wir die bereits in L-Fun definierte Hilfsfunktion:
 
 
 ```java
@@ -473,7 +476,7 @@ protected FunType funTypeFor(FunDecl fn) {
 }
 ```
 
-In L-Fun hatten wir diesen Schnipsel direkt in einem `case` im Typechecker drin, für die Wiederverwendung lagern wir es dort in eine Methode aus (kleines Refactoring).
+**Anmerkung**: In L-Fun hatten wir diesen Schnipsel direkt in einem `case` im Typechecker drin, für die Wiederverwendung lagern wir es dort in eine Hilfsmethode aus (kleines Refactoring).
 
 Damit haben wir den Typ des Members (für einen Feldzugriff und einen Methodenzugriff) bestimmt und zurückgeliefert.
 
