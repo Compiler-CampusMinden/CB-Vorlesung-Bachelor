@@ -51,7 +51,7 @@ In der Regel kommen noch Sichtbarkeiten hinzu, d.h. Member können beispielsweis
 (entsprechend gekennzeichnete Member sind von außen zugreifbar).
 
 Bei uns in Lispy (und in Mini-C++) wird **alles "public"** sein,
-weshalb wir in Lispy auf eine entsprechende Auszeichnung verzichten. Damit wird in der Toolchain einiges deutliche einfacher.
+weshalb wir in Lispy auf eine entsprechende Auszeichnung verzichten. In Mini-C++ nutzen wir an einigen Stellen das Keyword `public`, um kompatibel mit dem echten C++ zu bleiben. In beiden Sprachen wird damit in der Toolchain einiges deutlich einfacher. 
 :::
 
 
