@@ -27,9 +27,6 @@ einfachen Variante haben Builtins keine Defaultparameter. Die deklarierte Signat
 ist ein Vertrag, den die native Implementierung einhalten muss.
 :::
 
-
-
-
 # Definition von Klassen
 
 ``` clojure
@@ -44,22 +41,26 @@ ist ein Vertrag, den die native Implementierung einhalten muss.
 ```
 
 ::: notes
-Zur Laufzeit müssen wir die `ClassDecl` im AST in einen Laufzeitwert übersetzen und unter dem Namen der Klasse im aktuellen
-Environment eintragen. Das Vorgehen ist analog zur `FunDecl`, die im Interpreter für L-Fun in ein `FunVal` übersetzt wurde.
+Zur Laufzeit müssen wir die `ClassDecl` im AST in einen Laufzeitwert übersetzen und
+unter dem Namen der Klasse im aktuellen Environment eintragen. Das Vorgehen ist
+analog zur `FunDecl`, die im Interpreter für L-Fun in ein `FunVal` übersetzt wurde.
 
-Der Name einer Klasse kann uns dann an unterschiedlichen Stellen über den `ClassType` wieder begegnen. Wir dürfen hier nicht
-einfach mit dem Namen auflösen, da Klassen in Lispy auf in verschachtelten Scopes angelegt werden dürfen oder sogar in einer
-Funktion. Der Nameresolver hat das aber bereits für uns aufgelöst und zu jedem `ClassType`-Knoten im AST den zugehörigen
-Deklarations-Knoten im AST gefunden und samt der Suchtiefe im Sidetable `typeDecls` eingetragen. Der Typechecker hatte geprüft,
-dass diese lexikalisch aufgelöste Deklarations-Knoten tatsächlich eine `ClassDecl` ist und dass wir diesen Typ korrekt verwenden.
+Der Name einer Klasse kann uns dann an unterschiedlichen Stellen über den
+`ClassType` wieder begegnen. Wir dürfen hier nicht einfach mit dem Namen auflösen,
+da Klassen in Lispy auf in verschachtelten Scopes angelegt werden dürfen oder sogar
+in einer Funktion. Der Nameresolver hat das aber bereits für uns aufgelöst und zu
+jedem `ClassType`-Knoten im AST den zugehörigen Deklarations-Knoten im AST gefunden
+und samt der Suchtiefe im Sidetable `typeDecls` eingetragen. Der Typechecker hatte
+geprüft, dass diese lexikalisch aufgelöste Deklarations-Knoten tatsächlich eine
+`ClassDecl` ist und dass wir diesen Typ korrekt verwenden.
 
-Für Instanzen wie das Objekt `p` brauchen wir aber zur Laufzeit ebenfalls eine geeignete Repräsentation.
+Für Instanzen wie das Objekt `p` brauchen wir aber zur Laufzeit ebenfalls eine
+geeignete Repräsentation.
 :::
-
 
 # Modellierung von Klassen und Objekten zur Laufzeit
 
-```java
+``` java
 public interface ClassValue extends Value {
     Map<String, Type> fields();
     Map<String, Callable> methods();
@@ -70,16 +71,18 @@ public record ClassVal(Map<String, Type> fields, Map<String, Callable> methods)
     implements ClassValue {}
 ```
 
-::: notes
-Die `ClassDecl` ist ein `ClassDecl(String, [VarDecl], [FunDecl])` im AST - wir haben in L-Class neben dem Klassennamen auch noch
-je eine Liste mit Feldern und Methoden. (In L-Inherit wird dann noch eine Elternklasse dazu kommen.)
+:::: notes
+Die `ClassDecl` ist ein `ClassDecl(String, [VarDecl], [FunDecl])` im AST - wir haben
+in L-Class neben dem Klassennamen auch noch je eine Liste mit Feldern und Methoden.
+(In L-Inherit wird dann noch eine Elternklasse dazu kommen.)
 
-Den Klassennamen brauchen
-wir zur Laufzeit nicht mehr, und die Listen (Felder/Methoden) sind im Interpreter als Map deutlich praktischer, da wir hier einfach
-mit dem Membernamen zugreifen können. Wir hatten bereits geprüft, dass es keine doppelten Namen gab.
+Den Klassennamen brauchen wir zur Laufzeit nicht mehr, und die Listen
+(Felder/Methoden) sind im Interpreter als Map deutlich praktischer, da wir hier
+einfach mit dem Membernamen zugreifen können. Wir hatten bereits geprüft, dass es
+keine doppelten Namen gab.
 
-Das `ClassVal` repräsentiert
-im Interpreter eine Klassendefinition und wird unter dem Namen der Klasse im aktuellen Environment abgelegt.
+Das `ClassVal` repräsentiert im Interpreter eine Klassendefinition und wird unter
+dem Namen der Klasse im aktuellen Environment abgelegt.
 
 ::: tip
 ## Beispiel
@@ -90,15 +93,16 @@ im Interpreter eine Klassendefinition und wird unter dem Namen der Klasse im akt
     (defn m () : int (return 11)))      ;; FunDecl("m", "int", (), BlockStmt(ReturnStmt(IntLiteral(11))))
 ```
 
-Hier würde ein `ClassVal` mit einer Map `fields` und dem Eintrag `"x"` sowie einer Map `methods` mit dem Eintrag `"m"` erzeugt und
-unter dem Namen `"Point"` im aktuellen Environment definiert.
+Hier würde ein `ClassVal` mit einer Map `fields` und dem Eintrag `"x"` sowie einer
+Map `methods` mit dem Eintrag `"m"` erzeugt und unter dem Namen `"Point"` im
+aktuellen Environment definiert.
 :::
 
-Als Vorbereitung für L-Self gibt es ein gemeinsames Interface für Klassen zur Laufzeit: `ClassValue`.
-:::
+Als Vorbereitung für L-Self gibt es ein gemeinsames Interface für Klassen zur
+Laufzeit: `ClassValue`.
+::::
 
-
-```java
+``` java
 public interface InstanceValue extends Value {
     ClassValue klass();
     Map<String, Value> fields();
@@ -109,25 +113,35 @@ public record InstanceVal(ClassValue klass, Map<String, Value> fields)
     implements InstanceValue {}
 ```
 
-::: notes
-Für eine Instanz brauchen wir einen Verweis auf den Wert der Klasse in der Laufzeit (also das `ClassValue`) und eine Map mit allen Feldern. Jede
-Instanz soll ja ihre eigenen Werte halten und bei einer Zuweisung o.ä. nicht andere Objekte der gleichen Klasse mit beeinflussen.
-Die Methoden allerdings brauchen wir nicht in die Instanz kopieren, diese sind ja nicht Objekt-spezifisch.
+::::: notes
+Für eine Instanz brauchen wir einen Verweis auf den Wert der Klasse in der Laufzeit
+(also das `ClassValue`) und eine Map mit allen Feldern. Jede Instanz soll ja ihre
+eigenen Werte halten und bei einer Zuweisung o.ä. nicht andere Objekte der gleichen
+Klasse mit beeinflussen. Die Methoden allerdings brauchen wir nicht in die Instanz
+kopieren, diese sind ja nicht Objekt-spezifisch.
 
-Das `InstanceVal` repräsentiert
-im Interpreter ein Objekt (eine Instanz einer Klasse).
-
-Bei `(def p : Point)` würde im aktuellen Environment ein `InstanceVal`
-unter dem Namen `p` gespeichert. Das `InstanceVal` hätte dabei eine Referenz auf das `ClassVal` für `Point` sowie eine Map `fields`
-mit dem Eintrag `"x"` (Feld). Das Feld wird beim Erzeugen mit seinem für den Typ vorgesehenen Defaultwert initialisiert. Die Methoden können über den Verweis auf das `ClassVal` dort abgegriffen werden.
-
-Als Vorbereitung für L-Self gibt es ein gemeinsames Interface für Objekte zur Laufzeit: `InstanceValue`.
+Das `InstanceVal` repräsentiert im Interpreter ein Objekt (eine Instanz einer
+Klasse).
 
 ::: tip
+## Beispiel
 
-Der Code im Interpreter wird deutlich lesbarer, wenn man den beiden neuen Record-Klassen noch jeweils einen Concenvience-Konstruktor mitgibt:
+Bei `(def p : Point)` würde im aktuellen Environment ein `InstanceVal` unter dem
+Namen `p` gespeichert. Das `InstanceVal` hätte dabei eine Referenz auf das
+`ClassVal` für `Point` sowie eine Map `fields` mit dem Eintrag `"x"` (Feld). Das
+Feld wird beim Erzeugen mit seinem für den Typ vorgesehenen Defaultwert
+initialisiert. Die Methoden können über den Verweis auf das `ClassVal` dort
+abgegriffen werden.
+:::
 
-```java
+Als Vorbereitung für L-Self gibt es ein gemeinsames Interface für Objekte zur
+Laufzeit: `InstanceValue`.
+
+::: tip
+Der Code im Interpreter wird deutlich lesbarer, wenn man den beiden neuen
+Record-Klassen noch jeweils einen Concenvience-Konstruktor mitgibt:
+
+``` java
     // record ClassVal
     public ClassVal() { this(new HashMap<>(), new HashMap<>()); }
 
@@ -135,34 +149,29 @@ Der Code im Interpreter wird deutlich lesbarer, wenn man den beiden neuen Record
     public InstanceVal(ClassValue klass) { this(klass, new HashMap<>()); }
 ```
 :::
-:::
-
+:::::
 
 # Interpretieren der Klassendefinition
 
-```java
-@Override
-protected void exec(Stmt stmt) {
-    switch (stmt) {
-        case ClassDecl cls -> {
-            ClassValue klass = makeClassVal(cls, new ClassVal());
-            env.define(cls.name(), klass);
-            sema.classValues.put(cls, klass);
-        }
-        default -> super.exec(stmt);
+``` java
+    // InterpreterLclass, exec(stmt)
+    case ClassDecl cls -> {
+        ClassValue klass = makeClassVal(cls, new ClassVal());
+        env.define(cls.name(), klass);
+        sema.classValues.put(cls, klass);
     }
-}
 ```
 
 ::: notes
-Beim Interpretieren einer `ClassDecl` im AST muss der Interpreter ein `ClassVal` anlegen und unter dem Namen
-der Klasse im aktuellen Environment speichern.
+Beim Interpretieren einer `ClassDecl` im AST muss der Interpreter ein `ClassVal`
+anlegen und unter dem Namen der Klasse im aktuellen Environment speichern.
 
-Zusätzlich halten wir die Beziehung zwischen dem `ClassVal` und der `ClassDecl`
-im Sidetable fest - es gibt eine Stelle im Interpreter L-Inherit, wo wir exakt diese Information brauchen.
+Zusätzlich halten wir die Beziehung zwischen dem `ClassVal` und der `ClassDecl` im
+Sidetable fest - es gibt eine Stelle im Interpreter L-Inherit, wo wir exakt diese
+Information brauchen.
 :::
 
-```java
+``` java
 protected ClassValue makeClassVal(ClassDecl cls, ClassValue klass) {
     for (var fd : cls.fields()) klass.fields().put(fd.name(), fd.type());
     for (var md : cls.methods()) {
@@ -176,24 +185,30 @@ protected ClassValue makeClassVal(ClassDecl cls, ClassValue klass) {
 ::: notes
 Das Erzeugen eines `ClassVal` ist relativ einfach:
 
-1. Wir bauen aus der Liste der Felder in der `ClassDecl` eine Map, wo wir für jeden Feldnamen den zugehörigen Typ speichern.
-2. Die Methoden in der `ClassDecl` werden ebenfalls in eine Map im `ClassValue` überführt. Dabei legen wir aber neue `FunVal` an und übernehmen sowohl die Parameterlisten als auch den Methodenkörper. Außerdem "fangen" wir das aktuelle Environment (jenes, wo wir gerade die Klasse definieren) und geben es den neuen `FunVal` als Closure-Environment mit. Dies ist wichtig für die spätere Namensauflösung beim Ausführen der Methoden.
+1.  Wir bauen aus der Liste der Felder in der `ClassDecl` eine Map, wo wir für jeden
+    Feldnamen den zugehörigen Typ speichern.
+2.  Die Methoden in der `ClassDecl` werden ebenfalls in eine Map im `ClassValue`
+    überführt. Dabei legen wir aber neue `FunVal` an und übernehmen sowohl die
+    Parameterlisten als auch den Methodenkörper. Außerdem "fangen" wir das aktuelle
+    Environment (jenes, wo wir gerade die Klasse definieren) und geben es den neuen
+    `FunVal` als Closure-Environment mit. Dies ist wichtig für die spätere
+    Namensauflösung beim Ausführen der Methoden.
 :::
-
 
 # Anlegen neuer Objekte
 
 ::: notes
-Neue Objekte werden in Lispy durch eine entsprechende Variablendeklaration oder die `(object ...)`-Form erzeugt:
+Neue Objekte werden in Lispy durch eine entsprechende Variablendeklaration oder die
+`(object ...)`-Form erzeugt:
 
-```clojure
+``` clojure
 (def p : Point)         ;; new Point with defaults
 
 (object Point (x 7))    ;; new Point with init expressions
 ```
 :::
 
-```java
+``` java
 @Override
 protected Value defaultFor(Type type) {
     if (type instanceof ClassType ct) {
@@ -203,11 +218,9 @@ protected Value defaultFor(Type type) {
     }
     return super.defaultFor(type);
 }
-
 protected InstanceValue createInstance(ClassValue klass) {
     return initFields(new InstanceVal(klass));
 }
-
 protected InstanceValue initFields(InstanceValue instance) {
     var classFields = instance.klass().fields();
     for (var fieldName : classFields.keySet())
@@ -216,21 +229,26 @@ protected InstanceValue initFields(InstanceValue instance) {
 }
 ```
 
-::: notes
-Bei der Variablendeklarierung `(def p : Point)` laufen wir durch die `VarDecl`-Auswertung (aus L-Var): Da kein Initialisierungsausdruck
-vorhanden ist, wird `defaultFor()` für den Typ von `p`, also `ClassType("Point")`, aufgerufen. Dabei wird ein `InstanceVal` erzeugt, und die Map für
-die Felder wird mit den Feldnamen und dem jeweiligen Defaultwert pro Feldtyp gefüllt. Dieses `InstanceVal` wird dann unter dem Namen `p` im Environment abgelegt.
+::::: notes
+Bei der Variablendeklarierung `(def p : Point)` laufen wir durch die
+`VarDecl`-Auswertung (aus L-Var): Da kein Initialisierungsausdruck vorhanden ist,
+wird `defaultFor()` für den Typ von `p`, also `ClassType("Point")`, aufgerufen.
+Dabei wird ein `InstanceVal` erzeugt, und die Map für die Felder wird mit den
+Feldnamen und dem jeweiligen Defaultwert pro Feldtyp gefüllt. Dieses `InstanceVal`
+wird dann unter dem Namen `p` im Environment abgelegt.
 
-Hier kommen uns die Sidetables `typeDecls` und `classValues` zugute: In `typeDecls` haben wir für im Nameresolver für
-den AST-Knoten `ClassType("Point")` das zugehörige Deklarationsstatement sowie die Suchtiefe abgelegt. Mit der Suchtiefe könnten
-wir jetzt auf das `ClassVal` im richtigen Environment zugreifen. Aber wir haben die Beziehung zwischen `ClassDecl` und `ClassVal`
-im Sidetable `classValues` hinterlegt und können darüber direkt auf das `ClassVal` zugreifen.
+Hier kommen uns die Sidetables `typeDecls` und `classValues` zugute: In `typeDecls`
+haben wir für im Nameresolver für den AST-Knoten `ClassType("Point")` das zugehörige
+Deklarationsstatement sowie die Suchtiefe abgelegt. Mit der Suchtiefe könnten wir
+jetzt auf das `ClassVal` im richtigen Environment zugreifen. Aber wir haben die
+Beziehung zwischen `ClassDecl` und `ClassVal` im Sidetable `classValues` hinterlegt
+und können darüber direkt auf das `ClassVal` zugreifen.
 
 ::: important
-## Designentscheidung
+## Designentscheidung: Felder nicht vom selben Klassentyp
 
-Wir initialisieren die Felder der Reihe nach mit dem für ihren Typ definierten Defaultwert. Bei Klassen könnten wir hier in
-eine Endlosschleife geraten:
+Wir initialisieren die Felder der Reihe nach mit dem für ihren Typ definierten
+Defaultwert. Bei Klassen könnten wir hier in eine Endlosschleife geraten:
 
 ``` clojure
 (defc Point
@@ -239,147 +257,164 @@ eine Endlosschleife geraten:
 (def p : Point)
 ```
 
-Dieses einfache Beispiel zeigt deutlich die Problematik: Beim Verarbeiten von `(def p : Point)` wird `defaultFor(ClassType("Point"))` aufgerufen.
-Das erzeugt ein neues `InstanceVal` und versucht dann, die Felder zu initialisieren. Für das Feld `x` wird der Defaultwert über `defaultFor(field.type())`
-geholt - da `x` vom Typ `Point` ist, würde hier wieder `defaultFor(ClassType("Point"))` aufgerufen ...
+Dieses einfache Beispiel zeigt deutlich die Problematik: Beim Verarbeiten von
+`(def p : Point)` wird `defaultFor(ClassType("Point"))` aufgerufen. Das erzeugt ein
+neues `InstanceVal` und versucht dann, die Felder zu initialisieren. Für das Feld
+`x` wird der Defaultwert über `defaultFor(field.type())` geholt - da `x` vom Typ
+`Point` ist, würde hier wieder `defaultFor(ClassType("Point"))` aufgerufen ...
 
-Deshalb wurde in Lispy ausdrücklich formuliert (und geprüft), dass Felder **nicht** den Typ der Klasse, in der sie definiert sind,
-haben können.
-
+Deshalb wurde in Lispy ausdrücklich formuliert (und geprüft), dass Felder **nicht**
+den Typ der Klasse, in der sie definiert sind, haben können.
 :::
 
-
-```java
-protected Value eval(Expr expr) {
-    return switch (expr) {
-        case ObjExpr(var klass, var fields) -> {
-            InstanceValue instance = (InstanceValue) defaultFor(klass);
-            for (FieldInit f : fields) instance.fields().put(f.fieldName(), copyValue(eval(f.value())));
-            yield instance;
-        }
-        // ...
+``` java
+    // InterpreterLclass, eval(expr)
+    case ObjExpr(var klass, var fields) -> {
+        InstanceValue instance = (InstanceValue) defaultFor(klass);
+        for (FieldInit f : fields) instance.fields().put(f.fieldName(), copyValue(eval(f.value())));
+        yield instance;
     }
-}
 ```
 
-Für die `(object ...)`-Form ist der Ablauf relativ ähnlich: Hier rufen wir `defaultFor()` einfach manuell für den Klassentyp
-auf, um ein vorbelegtes `InstanceVal` zu bekommen. Danach gehen wir die Initialisierungsausdrücke der Reihe nach durch, werten
-den jeweiligen Init-Ausdruck aus und setzen eine Kopie des Wertes in die Map vom `InstanceVal`. Hier sind wir auf Java-Ebene,
-da dürfen wir Zuweisen und Werte ändern, auch wenn Lispy das selbst nicht kann.
+Für die `(object ...)`-Form ist der Ablauf relativ ähnlich: Hier rufen wir
+`defaultFor()` einfach manuell für den Klassentyp auf, um ein vorbelegtes
+`InstanceVal` zu bekommen. Danach gehen wir die Initialisierungsausdrücke der Reihe
+nach durch, werten den jeweiligen Init-Ausdruck aus und setzen eine Kopie des Wertes
+in die Map vom `InstanceVal`. Hier sind wir auf Java-Ebene, da dürfen wir Zuweisen
+und Werte ändern, auch wenn Lispy das selbst nicht kann.
 
 ::: important
-## Designentscheidung und Seiteneffekte
+## Designentscheidung: Reihenfolge der Initialisierung und Seiteneffekte
 
-Wir werten die Init-Ausdrücke **der Reihe nach aus**. Wenn in den Ausdrücken Nebeneffekte versteckt sind, wird dies für die
-User beobachtbar und wird möglicherweise als "Standard" betrachtet. Spätere Änderungen an der Reihenfolge könnten damit User-Code
-brechen - am besten fügt man eine "laute und deutliche" Notiz mit dazu.
+Wir werten die Init-Ausdrücke **der Reihe nach aus**. Wenn in den Ausdrücken
+Nebeneffekte versteckt sind, wird dies für die User beobachtbar und wird
+möglicherweise als "Standard" betrachtet. Spätere Änderungen an der Reihenfolge
+könnten damit User-Code brechen - am besten fügt man eine "laute und deutliche"
+Notiz mit dazu.
 :::
-:::
-
+:::::
 
 # Zugriff auf Member
 
 ::: notes
-Der Zugriff auf Member erfolgt prinzipiell über den Dot-Operator: `(. obj membername)`. Dabei muss `obj` zu einem passenden
-`InstanceVal` evaluieren. Innerhalb von Methoden kann für den Zugriff auf Felder und Methoden der eigenen Klasse auch die
-Form `(. this membername)` eingesetzt werden.
+Der Zugriff auf Member erfolgt prinzipiell über den Dot-Operator:
+`(. obj membername)`. Dabei muss `obj` zu einem passenden `InstanceVal` evaluieren.
+Innerhalb von Methoden kann für den Zugriff auf Felder und Methoden der eigenen
+Klasse auch die Form `(. this membername)` eingesetzt werden.
 
-Es gibt drei Einsatzstellen für eine solche `MemberAccessExpr`:
+Es gibt verschiedene Einsatzstellen für eine solche `MemberAccessExpr`:
 
-1. Lesender Zugriff auf Felder in einer Expression wie `(+ (. obj fieldname) ...)`. Hier hat man im AST für `(. obj field)` einen Knoten `MemberAccessExpr(VarExpr("obj"), fieldname)`.
-2. Methodenaufrufe: `((. obj methodname) ...)` - im AST als `CallExpr(MemberAccessExpr(VarExpr("obj"), methodname), ...)`.
-3. Schreibender Zugriff auf Felder: `obj.x = 7;`, also `AssignStmt(MemberAccessExpr(VarExpr("obj"), "x"), IntLiteral(7))`.
+1.  **Lesender Zugriff auf Felder** in einer Expression wie
+    `(+ (. obj fieldname) ...)`. Hier hat man im AST für `(. obj fieldname)` einen
+    Knoten `MemberAccessExpr(VarExpr("obj"), fieldname)`.
+2.  **Methodenzugriff**: `(. obj methodname)` - im AST als
+    `MemberAccessExpr(VarExpr("obj"), methodname)`.
+3.  **Methodenaufruf**: `((. obj methodname) ...)` - im AST als
+    `CallExpr(MemberAccessExpr(VarExpr("obj"), methodname), ...)`. Letztlich ist das
+    nur ein Methodenzugriff verpackt in einer `CallExpr`.
+4.  **Schreibender Zugriff auf Felder**: `obj.x = 7;`, also
+    `AssignStmt(MemberAccessExpr(VarExpr("obj"), "x"), IntLiteral(7))`.
 
-Für ein  `(. this membername)` hätten wir entsprechend `MemberAccessExpr(ThisExpr(), membername)`.
+Für ein `(. this membername)` hätten wir entsprechend
+`MemberAccessExpr(ThisExpr(), membername)`.
 :::
 
 ::: slides
-1. Lesender Zugriff `(+ (. obj fieldname) ...)` -> `MemberAccessExpr(VarExpr("obj"), fieldname)`
-2. Methodenaufrufe: `((. obj methodname) ...)` -> `CallExpr(MemberAccessExpr(VarExpr("obj"), methodname), ...)`
+1.  Lesender Zugriff `(. obj fieldname)` -\>
+    `MemberAccessExpr(VarExpr("obj"), fieldname)`
+2.  Methodenzugriff: `(. obj methodname)` -\>
+    `MemberAccessExpr(VarExpr("obj"), methodname)`
+3.  Methodenaufruf: `((. obj methodname) ...)` -\>
+    `CallExpr(MemberAccessExpr(VarExpr("obj"), methodname), ...)`
 :::
 
+``` java
+    // InterpreterLclass, eval(expr)
+    case ThisExpr e -> {
+        int depth = sema.thisDecls.get(e).depth();
+        yield env.get("this", depth);
+    }
 
-```java
-@Override
-protected Value eval(Expr expr) {
-    return switch (expr) {
-        case ThisExpr e -> {
-            int depth = sema.thisDecls.get(e).depth();
-            yield env.get("this", depth);
-        }
-
-        case MemberAccessExpr mae -> {
-            InstanceValue instance = (InstanceValue) eval(mae.receiver());
-            yield switch (sema.memberDecls.get(mae)) {
-                case VarDecl _ -> instance.fields().get(mae.memberName()); // obj.x
-                case FunDecl _ -> createBoundMethod(instance, mae.memberName(),
-                                                    sema.staticTargets.get(mae)); // obj.m()
-                default -> throw new RuntimeExpeception("(internal) unresolved member");
-            };
-        }
-
-        default -> super.eval(expr);
-    };
-}
+    case MemberAccessExpr mae -> {
+        InstanceValue instance = (InstanceValue) eval(mae.receiver());
+        yield switch (sema.memberDecls.get(mae)) {
+            case VarDecl _ -> instance.fields().get(mae.memberName()); // obj.x
+            case FunDecl _ -> createBoundMethod(instance, mae.memberName(),
+                                                sema.staticTargets.get(mae)); // obj.m()
+            default -> throw new RuntimeExpeception("(internal) unresolved member");
+        };
+    }
 ```
 
-::: notes
-Der Typechecker hatte für jede `MemberAccessExpr` geprüft, ob das bezeichnete Feld oder die Methode in der Klasse
-tatsächlich vorhanden ist und hatte im Sidetable `memberDecls` zu jedem `MemberAccessExpr`-Knoten den Deklarationsknoten im AST zu dem
-Feld bzw. der Methode gespeichert, also eine `VarDecl` bei Feldern bzw. eine `FunDecl` bei Methoden.
+:::: notes
+Der Typechecker hatte für jede `MemberAccessExpr` geprüft, ob das bezeichnete Feld
+oder die Methode in der Klasse tatsächlich vorhanden ist und hatte im Sidetable
+`memberDecls` zu jedem `MemberAccessExpr`-Knoten den Deklarationsknoten im AST zu
+dem Feld bzw. der Methode gespeichert, also eine `VarDecl` bei Feldern bzw. eine
+`FunDecl` bei Methoden.
 
-Dies machen wir uns hier zunutze: Wir fragen diese Information ab. Zusätzlich evaluieren wir den Receiver der
-`MemberAccessExpr`, also den `obj`- oder `this`-Teil und sollten ein `InstanceVal` bekommen. Das haben wir bereits im Typechecker geprüft.
-(In L-Class wird es tatsächlich
-immer ein `InstanceVal` sein, in den folgenden Sprachstufen kommen hier noch andere Instanzvalue-Typen hinzu, deshalb verwenden wir hier das gemeinsame
-Interface `InstanceValue` - bitte nicht verwechseln.)
+Dies machen wir uns hier zunutze: Wir fragen diese Information ab. Zusätzlich
+evaluieren wir den Receiver der `MemberAccessExpr`, also den `obj`- oder `this`-Teil
+und sollten ein `InstanceVal` bekommen. Das haben wir bereits im Typechecker
+geprüft. (In L-Class wird es tatsächlich immer ein `InstanceVal` sein, in den
+folgenden Sprachstufen kommen hier noch andere Instanzvalue-Typen hinzu, deshalb
+verwenden wir hier das gemeinsame Interface `InstanceValue` - bitte nicht
+verwechseln.)
 
-Wenn unser Member ein Feld ist, rufen wir in der Instanz den dort unter dem Membernamen gespeicherten Wert direkt ab und liefern diesen zurück.
+Wenn unser Member ein Feld ist, rufen wir in der Instanz den dort unter dem
+Membernamen gespeicherten Wert direkt ab und liefern diesen zurück.
 
-Wenn unser Member eine Methode ist, erzeugen wir eine gebundene Methode (s.u.) und liefern diese zurück. Wenn die `MemberAccessExpr` in einem
-Call-Kontext steckt, würde diese dann im nächsten Schritt durch den Interpreter wie eine normale Funktion ausgeführt.
+Wenn unser Member eine Methode ist, erzeugen wir eine gebundene Methode (s.u.) und
+liefern diese zurück. Wenn die `MemberAccessExpr` in einem Call-Kontext steckt,
+würde diese dann im nächsten Schritt durch den Interpreter wie eine normale Funktion
+ausgeführt.
 
-Wenn der Receiver der `MemberAccessExpr` ein `this` ist, führt uns `eval(mae.receiver())` direkt zum `case ThisExpr`. Dort rufen wir die
-im Nameresolver gefundene Suchtiefe in den Scope ab, gehen in das entsprechende Environment und holen den unter `"this"` gespeicherten Wert.
-
-
+Wenn der Receiver der `MemberAccessExpr` ein `this` ist, führt uns
+`eval(mae.receiver())` direkt zum `case ThisExpr`. Dort rufen wir die im
+Nameresolver gefundene Suchtiefe in den Scope ab, gehen in das entsprechende
+Environment und holen den unter `"this"` gespeicherten Wert.
 
 ::: tip
 ## Schreiben in Felder
 
-Für das **Schreiben in Felder** reicht der gezeigte Mechanismus nicht. In Mini-C++ würde dies beispielsweise so
-aussehen: `obj.x = 7;`, also würde im AST ein Knoten `AssignStmt(MemberAccessExpr(VarExpr("obj"), "x"), IntLiteral(7))`
-zu finden sein.
+Für das **Schreiben in Felder** reicht der gezeigte Mechanismus nicht. In Mini-C++
+würde dies beispielsweise so aussehen: `obj.x = 7;`, also würde im AST ein Knoten
+`AssignStmt(MemberAccessExpr(VarExpr("obj"), "x"), IntLiteral(7))` zu finden sein.
 
-In L-Var wurde für Mini-C++ ein `AssignStmt`
-eingeführt, welches auf der linken Seite eine `VarExpr` hatte. In L-Class muss man in `exec(stmt)` einen weiteren
-`case` für `AssignStmt` ergänzen, wo man eine `MemberAccessExpr(Expr receiver, String memberName)` auf der linken Seite erlaubt...
+In L-Var wurde für Mini-C++ ein `AssignStmt` eingeführt, welches auf der linken
+Seite eine `VarExpr` hatte. In L-Class muss man in `exec(stmt)` einen weiteren
+`case` für `AssignStmt` ergänzen, wo man eine
+`MemberAccessExpr(Expr receiver, String memberName)` auf der linken Seite erlaubt...
 
-Wie schon in L-Var wertet man zunächst die rechte Seite der Zuweisung zu einem Wert aus. Dann evaluiert man den
-Receiver der `MemberAccessExpr` und hat damit Zugriff auf das zugehörige `InstanceVal`, welches in den
-Environments gespeichert ist. Dann kann man auf diesem `InstanceVal` das in der `MemberAccessExpr` bezeichnete
-Feld `memberName` mit dem zuvor berechneten Wert aktualisieren. Der Wert landet also **nicht** in den Environments, sondern
-im durch die `MemberAccessExpr` bezeichneten `InstanceVal` (welches selbst als Wert in einem Environment gespeichert ist).
+Wie schon in L-Var wertet man zunächst die rechte Seite der Zuweisung zu einem Wert
+aus. Dann evaluiert man den Receiver der `MemberAccessExpr` und hat damit Zugriff
+auf das zugehörige `InstanceVal`, welches in den Environments gespeichert ist. Dann
+kann man auf diesem `InstanceVal` das in der `MemberAccessExpr` bezeichnete Feld
+`memberName` mit dem zuvor berechneten Wert aktualisieren. Der Wert landet also
+**nicht** in den Environments, sondern im durch die `MemberAccessExpr` bezeichneten
+`InstanceVal` (welches selbst als Wert in einem Environment gespeichert ist).
 :::
-:::
-
+::::
 
 # Aufruf von Methoden: Gebundene Methoden und "self"
 
 ::: notes
-Bei `eval(expr)` wurde für `MemberAccessExpr` der Receiver ausgewertet und das dadurch bezeichnete `InstanceVal` aus
-den Environments geholt. Wenn das dort gefundene Member ein `VarDecl` ist, dann haben wir ein Feld vorliegen (der Fall war oben
-bereits abschließend modelliert). Wenn das im `InstanceVal` gefundene Member ein `FunDecl` ist, dann haben wir eine Methode.
-Oben wurde in diesem Fall zurückgeliefert:
+Bei `eval(expr)` wurde für `MemberAccessExpr` der Receiver ausgewertet und das
+dadurch bezeichnete `InstanceVal` aus den Environments geholt. Wenn das dort
+gefundene Member ein `VarDecl` ist, dann haben wir ein Feld vorliegen (der Fall war
+oben bereits abschließend modelliert). Wenn das im `InstanceVal` gefundene Member
+ein `FunDecl` ist, dann haben wir eine Methode. Oben wurde in diesem Fall
+zurückgeliefert:
 
-```java
+``` java
+    // InterpreterLclass, eval(expr): case MemberAccessExpr mae
     case FunDecl _ -> createBoundMethod(instance, mae.memberName(), sema.staticTargets.get(mae)); // obj.m()
 ```
 
 Dies müssen wir noch genauer anschauen.
 :::
 
-```java
+``` java
 protected Callable createBoundMethod(InstanceValue self, String name, ClassDecl staticTarget) {
     Callable method = lookupMethod(self, name, staticTarget);
     if (method instanceof FunVal(var params, var body, var closureEnv)) {
@@ -395,64 +430,84 @@ protected Callable lookupMethod(InstanceValue receiver, String name, ClassDecl s
 }
 ```
 
-::: notes
-Eine Methode wird in L-Class wie eine normale Funktion innerhalb einer Klasse behandelt, wir verwenden sogar die `FunDecl` dafür im AST. Im Unterschied zu
-normalen Funktionen muss eine Methode aber Zugriff auf die Felder eines Objekts (und ggf. andere Methode der Klasse haben).
+:::: notes
+Eine Methode wird in L-Class wie eine normale Funktion innerhalb einer Klasse
+behandelt, wir verwenden sogar die `FunDecl` dafür im AST. Im Unterschied zu
+normalen Funktionen muss eine Methode aber Zugriff auf die Felder eines Objekts (und
+ggf. andere Methode der Klasse haben).
 
-Im Interpreter hat jedes `FunVal` das zum Definitionszeitpunkt aktuelle Environment "gefangen" als "Closure-Env". Beim Binden
-einer Methode an ein Objekt legen wir ein neues Kind-Environment des Closure-Env an. Darin wird der Namen "this" an das Instanzvalue
-(also unser Objekt) gebunden. Dann erzeugen wir eine neue Funktion mit der Parameterliste und dem Methodenkörper, nutzen jetzt als Closure-Env
-aber das eben erzeugte `this`-Environment. Diese neue Funktion geben wir zurück.
+Im Interpreter hat jedes `FunVal` das zum Definitionszeitpunkt aktuelle Environment
+"gefangen" als "Closure-Env". Beim Binden einer Methode an ein Objekt legen wir ein
+neues Kind-Environment des Closure-Env an. Darin wird der Namen "this" an das
+Instanzvalue (also unser Objekt) gebunden. Dann erzeugen wir eine neue Funktion mit
+der Parameterliste und dem Methodenkörper, nutzen jetzt als Closure-Env aber das
+eben erzeugte `this`-Environment. Diese neue Funktion geben wir zurück.
 
-Sie kann beispielsweise mit der in L-Fun implementierten Toolchain
-ausgeführt werden: Dazu wird unter dem Closure-Environment ein neues Environment für die Parameter angelegt, darunter eines für den Funktionskörper, und darin
-werden die Statements des Körpers ausgeführt. Wenn dort ein Zugriff auf `this` stattfindet, greifen wir automatisch in das `this`-Environment und können so
-auf die Felder des Objekts und andere Methoden der Klasse zugreifen. Die passende Suchtiefe hatten wir im Nameresolver über eine ähnliche Konstruktion
-berechnet, d.h. die Strukturen von Nameresolver und Interpreter müssen immer gemeinsam betrachtet werden.
-
+Sie kann beispielsweise mit der in L-Fun implementierten Toolchain ausgeführt
+werden: Dazu wird unter dem Closure-Environment ein neues Environment für die
+Parameter angelegt, darunter eines für den Funktionskörper, und darin werden die
+Statements des Körpers ausgeführt. Wenn dort ein Zugriff auf `this` stattfindet,
+greifen wir automatisch in das `this`-Environment und können so auf die Felder des
+Objekts und andere Methoden der Klasse zugreifen. Die passende Suchtiefe hatten wir
+im Nameresolver über eine ähnliche Konstruktion berechnet, d.h. die Strukturen von
+Nameresolver und Interpreter müssen immer gemeinsam betrachtet werden.
 
 ::: tip
-Das ist im Prinzip sehr ähnlich zum Mechanismus mit "self" in Python!
+## "self" in Python
 
-Zur Erinnerung: In Python haben alle Methoden als ersten Parameter immer eine Referenz auf das Objekt. In der Regel wird dieser Parameter `self` genannt (ist aber
-prinzipiell frei wählbar). Wenn man eine Methode auf einem Objekt aufruft, gibt man diesen Parameter als User nicht mit - der Interpreter holt die Methode als normale Funktion aus der Klasse
-und interpretiert sie, indem er als zusätzlichen ersten Parameter das Objekt mit übergibt.
+Das ist sehr ähnlich zum Mechanismus mit "self" in Python!
 
-Wir übergeben das Objekt nicht und ersparen uns damit die Verwirrung um diesen "virtuellen" ersten Parameter, den man als User nicht nutzen darf. Stattdessen erzeugen wir aus der Methode eine neue Funktion, indem wir unter das
-Closure-Environment der Methode ein neues Environment hängen und dort `this` an das Objekt binden. Dieses neue `this`-Environment wird als Closure-Environment für die aus der Methode erzeugten Funktion
-genutzt. Bei der Interpretation dieser neuen Funktion gehen dann alle Verweise auf `this` in das `this`-Environment und finden dort das gebundene Objekt - die Funktion greift über diesen Weg auf die
-Felder des Objekts zu ...
+Zur Erinnerung: In Python haben alle Methoden als ersten Parameter immer eine
+Referenz auf das Objekt. In der Regel wird dieser Parameter `self` genannt (ist aber
+prinzipiell frei wählbar). Wenn man eine Methode auf einem Objekt aufruft, gibt man
+diesen Parameter als User nicht mit - der Interpreter holt die Methode als normale
+Funktion aus der Klasse und interpretiert sie, indem er als zusätzlichen ersten
+Parameter das Objekt mit übergibt.
+
+Wir übergeben das Objekt nicht und ersparen uns damit die Verwirrung um diesen
+"virtuellen" ersten Parameter, den man als User nicht nutzen darf. Stattdessen
+erzeugen wir aus der Methode eine neue Funktion, indem wir unter das
+Closure-Environment der Methode ein neues Environment hängen und dort `this` an das
+Objekt binden. Dieses neue `this`-Environment wird als Closure-Environment für die
+aus der Methode erzeugten Funktion genutzt. Bei der Interpretation dieser neuen
+Funktion gehen dann alle Verweise auf `this` in das `this`-Environment und finden
+dort das gebundene Objekt - die Funktion greift über diesen Weg auf die Felder des
+Objekts zu ...
 :::
-:::
-
+::::
 
 # Call-by-Value Semantik
 
 ::: notes
-Wir haben für Lispy die Entscheidung getroffen, dass wir analog zu C++ eine Call-by-Value-Semantik haben. Das bedeutet,
-dass beim Übergeben von Werten diese stets kopiert werden. Beispielsweise betrifft das die Übergabe von Argumenten an
+Wir haben für Lispy die Entscheidung getroffen, dass wir analog zu C++ eine
+Call-by-Value-Semantik haben. Das bedeutet, dass beim Übergeben von Werten diese
+stets kopiert werden. Beispielsweise betrifft das die Übergabe von Argumenten an
 eine Funktion, die Rückgabe von Werten aus einer Funktion, die Zuweisung ...
 
-Bisher hatten wir nur einfache eingebaute Werte wie `IntVal`, die durch die verwendeten Record-Klassen in Java von sich
-aus *immutable* sind. Jetzt hantieren wir aber mit Objekten, die über `InstanceVal` repräsentiert sind, und die eigene Felder
-über eine interne Map haben. Deshalb müssen wir noch einmal zurückgehen und in den Interpretern für L-Var, L-Fun und jetzt L-Class
-die Copy-Semantik mit einbauen.
+Bisher hatten wir nur einfache eingebaute Werte wie `IntVal`, die durch die
+verwendeten Record-Klassen in Java von sich aus *immutable* sind. Jetzt hantieren
+wir aber mit Objekten, die über `InstanceVal` repräsentiert sind, und die eigene
+Felder über eine interne Map haben. Deshalb müssen wir noch einmal zurückgehen und
+in den Interpretern für L-Var, L-Fun und jetzt L-Class die Copy-Semantik mit
+einbauen.
 :::
 
-```java
+``` java
 // InterpreterLvar
 protected Value copyValue(Value value) {
     return value; // primitive values are records, nothing to do here
 }
 ```
 
-```java
+``` java
     // InterpreterLvar, exec(stmt)
     case VarDecl(var name, var type, var init) -> {
         Value i = init.map(this::eval).map(this::copyValue).orElseGet(() -> defaultFor(type));
         env.define(name, i);
     }
+```
 
+``` java
     // InterpreterLfun, eval(expr)
     case CallExpr(var callee, var args) -> {
         var fn = eval(callee);
@@ -462,15 +517,13 @@ protected Value copyValue(Value value) {
             case NativeFunVal nf -> copyValue(nf.apply(as));  // native fun has no return with copy-semantics
         default -> throw new RuntimeExpeception("(internal) expected function");
     };
-
-
 ```
 
 ::: slides
 # Call-by-Value Semantik: L-Class
 :::
 
-```java
+``` java
 // InterpreterLclass
 @Override
 protected Value copyValue(Value value) {
@@ -487,21 +540,13 @@ protected Map<String, Value> copyFields(Map<String, Value> fields) {
 ```
 
 ::: notes
-Wenn in der Sprache eine Zuweisung existiert, muss das entsprechend dort auch nachgezogen werden.
+Wenn in der Sprache eine Zuweisung existiert, muss das entsprechend dort auch
+nachgezogen werden.
 :::
 
-
-
-
-
-
-
-
-
-
 # Wrap-up
-TODO: anpassen
 
+TODO: anpassen
 
 -   **Repräsentation** über `BuiltinFunDef`
 -   **Builtin-Aufruf im AST**: `CallExpr(VarExpr("print"), ...)`
@@ -516,7 +561,8 @@ TODO: anpassen
     `BuiltinFunDef`
 
 ::: readings
-In [@Nystrom2021] kann man in Kapitel 12 "Classes" nachlesen. Wir werden allerdings einige Stellen etwas anders handhaben als im Buch.
+In [@Nystrom2021] kann man in Kapitel 12 "Classes" nachlesen. Wir werden allerdings
+einige Stellen etwas anders handhaben als im Buch.
 :::
 
 ::: outcomes
