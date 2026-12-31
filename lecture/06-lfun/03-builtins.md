@@ -401,7 +401,7 @@ Funktionsarten.
 Über ein "Prelude" stellen wir beide Repräsentationen bereit.
 
 | Phase                     | Benötigte Information    | Repräsentation | Eintrag              |
-|-------------------------|------------------------|---------------|---------------------|
+|---------------------------|--------------------------|----------------|----------------------|
 | Nameresolver, Typechecker | Name und Signatur        | `FunDecl`      | globaler Scope       |
 | Interpreter               | Name und Implementierung | `NativeFunVal` | globales Environment |
 
