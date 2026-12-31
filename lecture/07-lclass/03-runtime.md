@@ -803,7 +803,7 @@ nicht passieren:
 class Point {
 public:
     int x;
-}
+};
 
 Point global;
 
