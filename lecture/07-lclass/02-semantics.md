@@ -151,24 +151,21 @@ wir im Nameresolver in `resolve(stmt)` als neuen Fall ein:
 :::
 
 ``` java
-protected final Deque<Set<Stmt>> memberDeclContexts = new ArrayDeque<>();
-
     // NameResolverLclass, resolve(stmt)
     case ClassDecl cls -> {
-        enterClassContext(cls); // member access needs qualified name in methods
         scope.bind(cls.name(), cls);
 
+        // check for duplicate member names
         beginScope();
         hoistFunctions(cls.methods(), scope); // try to bind method in scope, avoid duplicates
-        cls.fields().forEach(this::resolve);  // try to bind field in same scope, avoid duplicates
+        cls.fields().forEach(this::resolve); // try to bind field in scope, avoid duplicates
         endScope();
 
+        // resolve remaining method structure: params and method body
         beginScope();
         scope.bind("this", cls); // "this" in a scope between enclosing and parameter scope
         cls.methods().forEach(this::resolve);
         endScope();
-
-        leaveClassContext();
     }
 ```
 
@@ -177,7 +174,7 @@ Wir binden zunächst den Deklarationsknoten im AST an den Klassennamen im aktuel
 Scope.
 
 Um die Eindeutigkeit der Membernamen zu prüfen, greifen wir zu einem Trick: Wir
-verwenden einen Wegwerf-Scope und "hoisten" die Methoden darin und lösen
+verwenden einen "Wegwerf"-Scope und "hoisten" die Methoden darin und lösen
 anschließend die Felder über die bereits existierende `VarDecl`-Behandlung auf.
 Dabei werden die Methodennamen und die Feldnamen im aktuellen (Wegwerf-) Scope
 gebunden. Da Member später nicht lexikalisch aufgelöst werden, sondern immer nur
@@ -193,30 +190,16 @@ die Klasse. Dann lösen wir jede Methode wie eine `FunDecl` auf. Später im
 Interpreter werden wir ebenso vorgehen, d.h. die jetzt berechneten Suchtiefen
 (lexikalische Auflösung) passen dann ...
 
-Wir müssen jetzt aber noch sicherstellen, dass innerhalb von Methoden keine Member
-unqualifiziert zugegriffen werden. Deshalb legen wir zu Beginn der Bearbeitung der
-`ClassDecl` ein neues Set an und legen alle Member dort ab. Da Klassen verschachtelt
-definiert werden dürfen, brauchen wir einen Stack, der oberste Eintrag gehört zur
-aktuellen Klasse:
+::: tip
+Der Wegwerf-Scope bindet alle Membernamen werden in sich - Duplicate werden über das Scope-System zurückgewiesen. Anschließend wird der Wegwerf-Scope wieder entfernt. Für
+das Auflösen der Methodenkörper wird ein **neuer** Scope erzeugt.
 
-``` java
-protected void enterClassContext(ClassDecl cls) {
-    Set<Stmt> members = Collections.newSetFromMap(new IdentityHashMap<>());
-    members.addAll(cls.fields());
-    members.addAll(cls.methods());
-    memberDeclContexts.push(members);
-}
+Ein unqualifizierter Zugriff auf ein Feld `x` in einem Methodenkörper taucht als `VarExpr("x")` im AST auf. Er wird bereits beim Auflösen der Methodenkörper
+bei `super.resolve(e)` als unbekannter Name scheitern, da der Wegwerf-Scope mit der Member-Bindung für `x` nicht mehr existiert. Falls ein äußerer lexikalischer Name `x` existiert, wird dieser aufgelöst - das entspricht den Lispy-Regeln zur lexikalischen Auflösung.
 
-protected void leaveClassContext() {
-    memberDeclContexts.pop();
-}
-```
-
-Nach Beendigung der Bearbeitung holen wir den obersten Eintrag wieder vom Stack
-herunter.
-
-Die Prüfung, ob ein Member wie ein normaler Name genutzt (und gefunden) wurde,
-machen wir bei den Expressions.
+Analog beim unqualifizierten Zugriff auf eine Methode `m()` in einem Methodenkörper: Diese taucht als `CallExpr(VarExpr("m"), ())` im AST auf. Sie wird ebenfalls beim Auflösen der Methodenkörper
+bei `super.resolve(e)` als unbekannter Name scheitern, da der Wegwerf-Scope mit der Bindung der Methodennamen bereits entfernt wurde.
+:::
 
 ::: important
 ## Die Auflösung der Member einer Klasse erfolgt **nicht lexikalisch**!
@@ -252,11 +235,6 @@ anlegen:
     case ThisExpr e -> sema.thisDecls.put(e, scope.resolve("this"));
 
     case MemberAccessExpr(Expr rec, String mem) -> resolve(rec);
-
-    case VarExpr e -> {
-        super.resolve(e); // as before
-        enforceQualifiedAccess(e); // members must be accessed via 'this'
-    }
 ```
 
 ::: notes
@@ -266,30 +244,13 @@ Name-/Initausdruck-Paaren. Wir lösen jedes dieser Elemente auf.
 Für jede `ThisExpr` muss lexikalisch gesucht werden. Da wir in den Methoden einen
 künstlichen Scope mit `this` angelegt hatten, sollten wir innerhalb von Methoden
 `this` in der passenden Höhe finden. Dies tragen wir analog zur `VarDecl` in einen
-Sidetable ein: Welche `ClassDecl` haben wir gefunden, und wieviele Schritte mussten
+Sidetable ein: Welche `ClassDecl` haben wir gefunden, und wie viele Schritte mussten
 wir nach oben gehen?
 
 Bei einer `MemberAccessExpr` haben wir als `Expr` den Ausdruck, der zum Objekt
 evaluieren muss. Das kann auch `ThisExpr` sein! Diesen Ausdruck lösen wir wie immer
 lexikalisch auf. Den Membernamen dagegen untersuchen wir nicht lexikalisch - hier
 muss die Auflösung über die Klassenstruktur erfolgen. Das erledigt der Typechecker.
-
-Die `VarExpr` hatten wir bereits in L-Var behandelt. Jetzt ergänzen wir noch die
-Prüfung für den qualifizierten Zugriff auf Member. Wann immer wir eine `VarExpr`
-untersuchen, beispielsweise ein `x` in einem Methodenkörper, laufen wir in den Fall
-für die `VarExpr` hinein. Wir lösen den Namen `x` lexikalisch auf
-(`super.resolve(e)`) und tragen das zugehörige Deklarationsobjekt im AST (plus die
-Suchtiefe) im `varDecls`-Sidetable (`sema.varDecls`) ein. Jetzt müssen wir
-eigentlich nur schauen, ob der Deklarationsknoten zu einer der Memberdeklarationen
-aus der aktuellen Klassen gehört und dann einen Fehler auslösen:
-
-``` java
-protected void enforceQualifiedAccess(VarExpr e) {
-    // methods need qualified name to access members, i.e. "this->x" or "this->m()"
-    if (!memberDeclContexts.isEmpty() && memberDeclContexts.peek().contains(sema.varDecls.get(e).decl()))
-        throw new RuntimeException("member access must be qualified using 'this'");
-}
-```
 
 Wir müssen außerdem `resolve(type)` ergänzen: Der Name im `ClassType` muss
 lexikalisch aufgelöst werden, auch dieses Resolve-Ergebnis tragen wir in einem neuen
