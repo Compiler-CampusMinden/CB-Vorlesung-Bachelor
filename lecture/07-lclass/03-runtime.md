@@ -85,7 +85,7 @@ Das `ClassVal` repräsentiert im Interpreter eine Klassendefinition und wird unt
 dem Namen der Klasse im aktuellen Environment abgelegt.
 
 ::: tip
-## Beispiel
+## Beispiel: Klassendefinition
 
 ``` clojure
 (defc Point                             ;; ClassDecl("Point", [x], [m])
@@ -124,7 +124,7 @@ Das `InstanceVal` repräsentiert im Interpreter ein Objekt (eine Instanz einer
 Klasse).
 
 ::: tip
-## Beispiel
+## Beispiel: Anlegen eines Objekts
 
 Bei `(def p : Point)` würde im aktuellen Environment ein `InstanceVal` unter dem
 Namen `p` gespeichert. Das `InstanceVal` hätte dabei eine Referenz auf das
@@ -229,7 +229,7 @@ protected InstanceValue initFields(InstanceValue instance) {
 }
 ```
 
-::::: notes
+:::::: notes
 Bei der Variablendeklarierung `(def p : Point)` laufen wir durch die
 `VarDecl`-Auswertung (aus L-Var): Da kein Initialisierungsausdruck vorhanden ist,
 wird `defaultFor()` für den Typ von `p`, also `ClassType("Point")`, aufgerufen.
@@ -243,6 +243,20 @@ Deklarationsstatement sowie die Suchtiefe abgelegt. Mit der Suchtiefe könnten w
 jetzt auf das `ClassVal` im richtigen Environment zugreifen. Aber wir haben die
 Beziehung zwischen `ClassDecl` und `ClassVal` im Sidetable `classValues` hinterlegt
 und können darüber direkt auf das `ClassVal` zugreifen.
+
+::: important
+## Designentscheidung: Automatischer parameterloser Defaultkonstruktor
+
+In C++ und anderen Sprachen stellt der Compiler bzw. das Laufzeitsystem automatisch
+einen parameterlosen Defaultkonstruktor bereit, sofern man nicht selbst für die
+Klasse einen solchen definiert.
+
+Wir haben für Lispy keine User-definierten Konstruktoren vorgesehen. Durch das
+Anlegen von Defaultwerten und die Ergänzung von `defaultFor()` für Klassentypen
+haben wir tatsächlich einen parameterlosen Defaultkonstruktor realisiert, den unser
+Laufzeitsystem (Interpreter) für alle User-definierten Klassen automatisch aufruft
+bei der Objekterzeugung.
+:::
 
 ::: important
 ## Designentscheidung: Felder nicht vom selben Klassentyp
@@ -292,7 +306,7 @@ möglicherweise als "Standard" betrachtet. Spätere Änderungen an der Reihenfol
 könnten damit User-Code brechen - am besten fügt man eine "laute und deutliche"
 Notiz mit dazu.
 :::
-:::::
+::::::
 
 # Zugriff auf Member
 
