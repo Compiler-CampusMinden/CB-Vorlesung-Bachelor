@@ -335,21 +335,60 @@ gebundenen Methode wird dann jeder Zugriff auf `this` in der Funktion auf das Ob
 umgelenkt.
 :::
 
+::::: columns
+::: column
 ``` clojure
 (defc Point
     (def x : int)
     (defn f () : int (return (. this x))))
 
 (def p : Point (object Point (x 7)))
-(def foo : (() -> int) (. p f))         ;; foo: bound method for f in p
+(def foo : (() -> int) (. p f))
 
 (def q : Point (object Point (x 42)))
-(def bar : (() -> int) (. q f))         ;; bar: bound method for f in q
+(def bar : (() -> int) (. q f))
 
-(+ (foo) (bar))                         ;; (foo) == ((. p f)), (bar) == ((. q f))
+;; (foo) == ((. p f)), (bar) == ((. q f))
+(+ (foo) (bar))
 ```
+:::
 
-:::: notes
+::: column
+                       +-----------------------------------------+
+                       | Global Environment                      |
+                       | Point -> ClassVal {x} {f}               |
+                       | p     -> InstanceVal P  {x = 7}         |
+                       | q     -> InstanceVal Q  {x = 42}        |
+                       | foo   -> gebundene Methode (f, P)       |
+                       | bar   -> gebundene Methode (f, Q)       |
+                       +-----------------------------------------+
+                              ^                            ^
+                              |                            |
+                Closure-Env der Methode f        Closure-Env der Methode f
+                              |                            |
+                   +---------------------+      +---------------------+
+                   | foo: This-Scope     |      | bar: This-Scope     |
+                   | this -> P           |      | this -> Q           |
+                   +---------------------+      +---------------------+
+                              ^                            ^
+                              |                            |
+                   +---------------------+      +---------------------+
+                   | Aufruf von (foo)    |      | Aufruf von (bar)    |
+                   | Param Scope         |      | Param Scope         |
+                   | (keine Parameter)   |      | (keine Parameter)   |
+                   +---------------------+      +---------------------+
+                              ^                            ^
+                              |                            |
+                   +---------------------+      +---------------------+
+                   | Body Scope von f    |      | Body Scope von f    |
+                   | (. this x) -> 7     |      | (. this x) -> 42    |
+                   +---------------------+      +---------------------+
+
+                                  (+ 7 42) -> 49
+:::
+:::::
+
+::: notes
 Die Klasse `P` hat das Feld `x` und die Methode `f()`.
 
 Bei der Erzeugung von `p` wird die Feldliste kopiert und in `p` das `x` mit dem Wert
@@ -391,77 +430,7 @@ wurden oben zwei Variablen `foo` und `bar` definiert und als Werte wurden die
 gebundenen Methoden zugewiesen. Damit kann man beide Variablen aufrufen und hat in
 der Wirkung den bei `(foo)` den Methodenaufruf `(. p f)`und bei `(bar)` den Aufruf
 von `(. q f)`.
-
-::: tip
-TODO: Diagramme anpassen: Environments zeigen mit Klassendefinition und Variablen,
-Scopes der Methoden und gebundenen Methoden, Aufruf
-
-    +-------------------------+
-    | fact(3)                 |
-    | Parameter: n = 3        |
-    | wartet auf fact(2)      |
-    +-------------------------+
-                |
-                v
-    +-------------------------+
-    | fact(2)                 |
-    | Parameter: n = 2        |
-    | wartet auf fact(1)      |
-    +-------------------------+
-                |
-                v
-    +-------------------------+
-    | fact(1)                 |
-    | Parameter: n = 1        |
-    | wartet auf fact(0)      |
-    +-------------------------+
-                |
-                v
-    +-------------------------+
-    | fact(0)                 |
-    | Parameter: n = 0        |
-    | liefert 1 zurück        |
-    +-------------------------+
-
-Die Aufrufe entstehen nacheinander. Sobald `fact(0)` zurückkehrt, werden die
-vorherigen Aufrufe der Reihe nach fortgesetzt.
-
-    fact(0)  ->  1
-       |
-       v
-    fact(1)  ->  1 * 1
-       |
-       v
-    fact(2)  ->  2 * 1
-       |
-       v
-    fact(3)  ->  3 * 2 = 6
-
-Bei den Environment-Referenzen haben wir eine lexikalische Verschachtelung:
-
-                       +----------------------------------+
-                       | Global Environment               |
-                       | fact -> Funktionswert            |
-                       +----------------------------------+
-                          ^        ^        ^          ^
-                          |        |        |          |
-                         definiert in allen fact-Aufrufen
-                          |        |        |           \
-                   +------+        |        +-----+      +-----------+
-                   |               |              |                  |
-           +-------------+   +-------------+   +-------------+   +-------------+
-           | fact(3)     |   | fact(2)     |   | fact(1)     |   | fact(0)     |
-           | Param Scope |   | Param Scope |   | Param Scope |   | Param Scope |
-           | n = 3       |   | n = 2       |   | n = 1       |   | n = 0       |
-           +-------------+   +-------------+   +-------------+   +-------------+
-                   ^               ^                 ^                 ^
-                   |               |                 |                 |
-             +-----------+    +-----------+    +-----------+     +-----------+
-             | Body      |    | Body      |    | Body      |     | Body      |
-             | Scope     |    | Scope     |    | Scope     |     | Scope     |
-             +-----------+    +-----------+    +-----------+     +-----------+
 :::
-::::
 
 # L-Class: Kombination von Funktionen und Klassen
 
