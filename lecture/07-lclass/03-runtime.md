@@ -857,8 +857,6 @@ einige Stellen etwas anders handhaben als im Buch.
 :::
 
 ::: challenges
-TODO: anpassen
-
 **Zwei Objekte, eine Klasse**
 
 ``` clojure
