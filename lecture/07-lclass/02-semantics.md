@@ -123,7 +123,7 @@ einige Randbedingungen zu beachten:
             -   Parameterliste und Liste der Statements im Body werden übernommen,
             -   als Closure-Scope wird der Kindscope mit dem `this` benutzt.
     -   Übergabe von Objekten an Funktion und Rückgabe stets per **Call-by-Value**
-        (tiefe Kopie -\> Laufzeit, vgl. [L-Class: Laufzeit](03-runtime.md))
+        (rekursive Kopie -\> Laufzeit, vgl. [L-Class: Laufzeit](03-runtime.md))
     -   Klassen können verschachtelt definiert werden, beispielsweise in einem
         lokalen Scope o.ä.
 
