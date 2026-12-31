@@ -28,9 +28,6 @@ dass `return` nur innerhalb einer Funktion vorkommt. Durch Hoisting werden
 Funktionsnamen bereits beim Betreten eines Scopes gebunden, sodass auch Aufrufe vor
 der textuellen Deklaration und gegenseitige Rekursion möglich sind.
 
-Der Typechecker prüft Funktionstyp, Argumentzahl, Argumenttypen und die Typen der
-Rückgabeausdrücke. Ausgelassene Argumente sind in dieser Modellierung nur bei einem
-direkt erkennbaren Aufruf einer `FunDecl` zulässig.
 :::
 
 # Klassen: Von der Eingabe zum AST
