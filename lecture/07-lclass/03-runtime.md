@@ -253,9 +253,9 @@ Beziehung zwischen `ClassDecl` und `ClassVal` im Sidetable `classValues` hinterl
 und können darüber direkt auf das `ClassVal` zugreifen.
 
 ::: tip
-Die Maps in Records sind veränderlich. `record` macht hier **nicht** die enthaltenen
-`HashMaps` unveränderlich, man kann dem Objekt nur keine neue `HashMap` geben. Das
-ist für `initFields()` gewollt.
+Die Maps in Records sind veränderlich: `record` macht hier **nicht** die enthaltenen
+`HashMaps` unveränderlich, man kann dem Objekt nur keine neue `HashMap` zuweisen.
+Das ist für `initFields()` gewollt und ausgenutzt.
 :::
 
 ::: tip
@@ -791,8 +791,9 @@ Kopien werden an jeder Wertgrenze erzeugt:
 -   `(object ...)`
 -   Rückgabe
 
-Wenn in der Sprache eine richtige Zuweisung existiert, muss das entsprechend dort
-auch nachgezogen werden: Zuweisungen an Variablen und Felder.
+Wenn in der Sprache eine echte Zuweisung existiert (wie beispielsweise in Mini-C++),
+muss das entsprechend dort auch nachgezogen werden: Zuweisungen an Variablen und
+Felder brauchen Kopien des Wertes der rechten Seite.
 
 ::: tip
 Mit einer Wertsemantik auch bei Rückgabe darf beispielsweise folgendes in Mini-C++
@@ -837,8 +838,8 @@ getPoint().x = 9;  // global.x == 9 (!)
 -   Objektwerte benötigen an den Wertübergängen eine rekursive Kopie ihrer Felder
 
 ::: readings
-In [@Nystrom2021] kann man in Kapitel 12 "Classes" nachlesen. Wir werden allerdings
-einige Stellen etwas anders handhaben als im Buch.
+In [@Nystrom2021] kann man in Kapitel 12 "Classes" nachlesen. Wir handhaben
+allerdings einige Stellen etwas anders als im Buch.
 :::
 
 ::: outcomes

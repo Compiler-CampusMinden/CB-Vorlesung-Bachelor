@@ -567,8 +567,8 @@ versuchen, einer Methode `m()` etwas zuzuweisen, in C++ etwa so `obj.m = 7;`
 -   Memberzugriff hat den Typ des Feldes oder den Funktionstyp der Methode
 
 ::: readings
-In [@Nystrom2021] kann man in Kapitel 12 "Classes" nachlesen. Wir werden allerdings
-einige Stellen etwas anders handhaben als im Buch.
+In [@Nystrom2021] kann man in Kapitel 12 "Classes" nachlesen. Wir handhaben
+allerdings einige Stellen etwas anders als im Buch.
 :::
 
 ::: outcomes
