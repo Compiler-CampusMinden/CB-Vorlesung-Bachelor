@@ -4,27 +4,30 @@ title: "L-Class: Laufzeit"
 ---
 
 ::: tldr
-TODO: anpassen
+Eine `ClassDecl` wird zur Laufzeit in ein `ClassVal` übersetzt und unter ihrem
+Klassennamen im aktuellen Environment abgelegt.
 
-Builtin-Funktionen wie `print` können in Lispy aufgerufen werden, obwohl ihre
-Definition nicht im Quelltext und damit nicht im AST steht. Trotzdem benötigen
-Nameresolver und Typechecker einen sichtbaren Namen und eine Funktionssignatur. Der
-Interpreter benötigt dagegen einen ausführbaren Funktionswert.
+Der Klassenwert `ClassVal` enthält die Feldtypen und ausführbare Methodenwerte.
+Methoden werden dabei als ausführbare `FunVal` angelegt und fangen das Environment
+der Klassendefinition als Closure-Environment ein. Eine Instanz wird durch ein
+`InstanceVal` mit Verweis auf ihren Klassenwert und einer eigenen Feld-Map
+repräsentiert.
 
-Eine `BuiltinFunDef` hält Namen, Parametertypen, Rückgabetyp und die in Java
-geschriebene Implementierung zusammen. Für die statische Analyse erzeugen wir daraus
-eine künstliche `FunDecl` und binden sie vor der Namensauflösung im globalen Scope.
-Sie dient als Signatur für Aufrufe; ihr leerer Funktionskörper wird nicht wie eine
-normale Funktionsdefinition analysiert. Für die Laufzeit legen wir die
-Implementierung als `NativeFunVal` im globalen Environment ab. Dadurch kann der
-Interpreter den Wert mit der vom Nameresolver ermittelten Tiefe erreichen.
+Bei einer Variablendeklaration ohne Initialisierung erzeugt `defaultFor()` für einen
+Klassentyp eine neue Instanz und initialisiert ihre Felder mit den jeweiligen
+Defaultwerten. Die Form `(object ...)` erzeugt zunächst ebenfalls eine solche
+Instanz und überschreibt anschließend die angegebenen Felder mit den ausgewerteten
+Initialisierungsausdrücken.
 
-Beim Aufruf wertet der Interpreter zuerst den Callee und die Argumente aus. Ein
-`FunVal` wird wie bisher mit Funktions-Environments und Lispy-Statements ausgeführt;
-bei einem `NativeFunVal` ruft er unmittelbar dessen Java-Methode `apply()` auf. Das
-Prelude richtet beide Einträge vor Analyse und Ausführung ein. In der gezeigten
-einfachen Variante haben Builtins keine Defaultparameter. Die deklarierte Signatur
-ist ein Vertrag, den die native Implementierung einhalten muss.
+Beim Memberzugriff wird zuerst der Receiver ausgewertet. Ein Feldzugriff liest den
+Wert aus der Feld-Map der Instanz. Ein Methodenzugriff erzeugt dagegen eine
+**gebundene Methode**: Ein zusätzliches Environment bindet `this` an die Instanz und
+wird zum Closure-Environment eines neuen `FunVal`. Dadurch kann die vorhandene
+Funktionsausführung auch Methoden ausführen.
+
+Da Instanzen veränderliche Feld-Maps besitzen, müssen Übergaben, Initialisierungen,
+Rückgaben und Zuweisungen entsprechend der festgelegten Call-by-Value-Semantik
+kopiert werden.
 :::
 
 # Definition von Klassen
@@ -81,9 +84,10 @@ Den Klassennamen brauchen wir zur Laufzeit nicht mehr, und die Listen
 einfach mit dem Membernamen zugreifen können. Wir hatten bereits geprüft, dass es
 keine doppelten Namen gab.
 
-Für die Felder brauchen wir bei der Objekterzeugung nur den Typ der Felder (für die Defaultwerte),
-weshalb wir in der Feld-Map nur die Feldtypen festhalten und nicht die komplette `VarDecl` aus der `ClassDecl`. Die Methoden-Map enthält dagegen
-mit `Callable` bereits ausführbare Werte.
+Für die Felder brauchen wir bei der Objekterzeugung nur den Typ der Felder (für die
+Defaultwerte), weshalb wir in der Feld-Map nur die Feldtypen festhalten und nicht
+die komplette `VarDecl` aus der `ClassDecl`. Die Methoden-Map enthält dagegen mit
+`Callable` bereits ausführbare Werte.
 
 Das `ClassVal` repräsentiert im Interpreter eine Klassendefinition und wird unter
 dem Namen der Klasse im aktuellen Environment abgelegt.
@@ -233,7 +237,7 @@ protected InstanceValue initFields(InstanceValue instance) {
 }
 ```
 
-:::::: notes
+::::::::: notes
 Bei der Variablendeklarierung `(def p : Point)` laufen wir durch die
 `VarDecl`-Auswertung (aus L-Var): Da kein Initialisierungsausdruck vorhanden ist,
 wird `defaultFor()` für den Typ von `p`, also `ClassType("Point")`, aufgerufen.
@@ -249,15 +253,17 @@ Beziehung zwischen `ClassDecl` und `ClassVal` im Sidetable `classValues` hinterl
 und können darüber direkt auf das `ClassVal` zugreifen.
 
 ::: tip
-Die Maps in Records sind veränderlich. `record` macht hier **nicht** die enthaltenen `HashMaps` unveränderlich, man kann dem Objekt nur keine neue `HashMap` geben. Das ist für `initFields()` gewollt.
+Die Maps in Records sind veränderlich. `record` macht hier **nicht** die enthaltenen
+`HashMaps` unveränderlich, man kann dem Objekt nur keine neue `HashMap` geben. Das
+ist für `initFields()` gewollt.
 :::
 
 ::: tip
 <!-- TODO -->
 
-An sich könnte `classValues` sehr gut einfach nur ein Feld im Interpreter sein. Später in L-Self
-werden wir aber native Klassen über das Prelude in der `SemaInfo` dort einschleusen, deshalb liegt
-diese Map als Sidetable im `SemaInfo`.
+An sich könnte `classValues` sehr gut einfach nur ein Feld im Interpreter sein.
+Später in L-Self werden wir aber native Klassen über das Prelude in der `SemaInfo`
+dort einschleusen, deshalb liegt diese Map als Sidetable im `SemaInfo`.
 
 <!-- TODO -->
 :::
@@ -268,7 +274,7 @@ diese Map als Sidetable im `SemaInfo`.
 Prinzipiell dürfen in Lispy Klassen in Funktionen definiert werden. D.h. so etwas
 wie
 
-```clojure
+``` clojure
 (defn make ((captured:int)) : (() -> int)
   (defc C
     (defn m () : int
@@ -290,16 +296,34 @@ wie
 wäre gültiges Lispy.
 
 Der Nameresolver löst für `(def x : C)` die Tiefe und die `ClassDecl` für `C`
-korrekt auf. Im Interpreter wird die `ClassDecl` aber erst beim Aufruf von `make()` verarbeitet und das `ClassVal` angelegt,
-d.h. die Methode `m()` fängt das Environment beim Aufruf. Beim nächsten Aufruf passiert das noch einmal, d.h. ein neues `ClassVal` mit dem dann
-korrekten Environment wird angelegt, und der Eintrag im Sidetable `classValues` wird überschrieben - der `ClassDecl`-Knoten im AST ist ja bei jedem Aufruf derselbe!
-Wenn wir dann die gebundenen Methoden in unterschiedlicher Reihenfolge aufrufen, nutzen wir nicht immer die korrekten Environments ...
+korrekt auf. Im Interpreter wird die `ClassDecl` aber erst beim Aufruf von `make()`
+verarbeitet und das `ClassVal` angelegt, d.h. die Methode `m()` fängt das
+Environment beim Aufruf. Beim nächsten Aufruf passiert das noch einmal, d.h. ein
+neues `ClassVal` mit dem dann korrekten Environment wird angelegt, und der Eintrag
+im Sidetable `classValues` wird überschrieben - der `ClassDecl`-Knoten im AST ist ja
+bei jedem Aufruf derselbe! Wenn wir dann die gebundenen Methoden in
+unterschiedlicher Reihenfolge aufrufen, nutzen wir nicht immer die korrekten
+Environments ...
 
-Im Beispiel hält `first` das Environment des ersten `make`-Aufrufs fest. Nach `(make 42)` enthält `classValues.get()` für den `ClassDecl`-Knoten von `C` aber den `ClassVal` des **zweiten** Aufrufs. Wenn `first` später `(def obj : C)` ausführt, nimmt unser `defaultFor()` diesen zweiten Klassenwert; dessen `m` hat `captured = 42` eingefangen.
+Im Beispiel hält `first` das Environment des ersten `make`-Aufrufs fest. Nach
+`(make 42)` enthält `classValues.get()` für den `ClassDecl`-Knoten von `C` aber den
+`ClassVal` des **zweiten** Aufrufs. Wenn `first` später `(def obj : C)` ausführt,
+nimmt unser `defaultFor()` diesen zweiten Klassenwert; dessen `m` hat
+`captured = 42` eingefangen.
 
-Ein `ClassDecl`-Knoten beschreibt eine Klassendeklaration im Programmtext. Steht er in einer Funktion, kann derselbe Knoten bei mehreren Funktionsaufrufen mehrfach ausgeführt werden. Dabei entstehen verschiedene `ClassVal`-Werte: Unsere Methoden fangen jeweils das Environment des betreffenden Aufrufs ein. Der Sidetable `classValues` kann davon nur einen Wert speichern; jeder weitere Aufruf überschreibt den vorherigen Eintrag. Darum dürfen wir aus einer Deklaration allein nicht auf den zugehörigen Laufzeitwert schließen. Bei einem `ClassType` verwenden wir die lexikalisch ermittelte Tiefe und das aktuelle Environment. Bei einem Methodenaufruf verwenden wir dagegen die Klassenhierarchie der konkreten Receiver-Instanz.
+Ein `ClassDecl`-Knoten beschreibt eine Klassendeklaration im Programmtext. Steht er
+in einer Funktion, kann derselbe Knoten bei mehreren Funktionsaufrufen mehrfach
+ausgeführt werden. Dabei entstehen verschiedene `ClassVal`-Werte: Unsere Methoden
+fangen jeweils das Environment des betreffenden Aufrufs ein. Der Sidetable
+`classValues` kann davon nur einen Wert speichern; jeder weitere Aufruf überschreibt
+den vorherigen Eintrag. Darum dürfen wir aus einer Deklaration allein nicht auf den
+zugehörigen Laufzeitwert schließen. Bei einem `ClassType` verwenden wir die
+lexikalisch ermittelte Tiefe und das aktuelle Environment. Bei einem Methodenaufruf
+verwenden wir dagegen die Klassenhierarchie der konkreten Receiver-Instanz.
 
-Eine AST-Deklaration, mehrere Ausführungen: `ClassDecl` identifiziert den Quelltext, nicht einen eindeutigen Laufzeitwert. Der passende `ClassVal` kommt beim Typzugriff aus dem Environment und beim Dispatch aus der Instanz.
+Eine AST-Deklaration, mehrere Ausführungen: `ClassDecl` identifiziert den Quelltext,
+nicht einen eindeutigen Laufzeitwert. Der passende `ClassVal` kommt beim Typzugriff
+aus dem Environment und beim Dispatch aus der Instanz.
 
 Ein Fix dafür ist nicht trivial und bleibt der fortgeschrittenen Leserin überlassen.
 
@@ -355,10 +379,11 @@ den Typ der Klasse, in der sie definiert sind, haben können.
 
 ist mit diesem Beispiel aber nicht abgedeckt.
 
-Da wir in Lispy aber für Klassen weder
-Forwärtsdeklaration noch Hoisting einbauen, kann dieser Fall in der Praxis nicht
-vorkommen: Wenn die Definition von Klasse `A` verarbeitet/geprüft wird, ist `B` noch
-nicht bekannt, d.h. das Feld `(def x : B)` in `A` wirft einen Fehler bereits im Nameresolver: Dort werden die Typnamen lexikalisch aufgelöst, und `B` würde noch nicht existieren ...
+Da wir in Lispy aber für Klassen weder Forwärtsdeklaration noch Hoisting einbauen,
+kann dieser Fall in der Praxis nicht vorkommen: Wenn die Definition von Klasse `A`
+verarbeitet/geprüft wird, ist `B` noch nicht bekannt, d.h. das Feld `(def x : B)` in
+`A` wirft einen Fehler bereits im Nameresolver: Dort werden die Typnamen lexikalisch
+aufgelöst, und `B` würde noch nicht existieren ...
 :::
 
 ``` java
@@ -380,15 +405,15 @@ und Werte ändern, auch wenn Lispy das selbst nicht kann.
 ::: important
 ## Designentscheidung: Reihenfolge der Initialisierung und Seiteneffekte
 
-Wir werten die Init-Ausdrücke der `(object ...)`-Form **der Reihe nach aus**. Wenn in den Ausdrücken
-Nebeneffekte versteckt sind, wird dies für die User beobachtbar und wird
-möglicherweise als "Standard" betrachtet. Spätere Änderungen an der Reihenfolge
-könnten damit User-Code brechen - am besten fügt man eine "laute und deutliche"
-Notiz mit dazu.
+Wir werten die Init-Ausdrücke der `(object ...)`-Form **der Reihe nach aus**. Wenn
+in den Ausdrücken Nebeneffekte versteckt sind, wird dies für die User beobachtbar
+und wird möglicherweise als "Standard" betrachtet. Spätere Änderungen an der
+Reihenfolge könnten damit User-Code brechen - am besten fügt man eine "laute und
+deutliche" Notiz mit dazu.
 
-Dies gilt analog für die Reihenfolge der Feld-Initialisierung über  `defaultFor()`.
+Dies gilt analog für die Reihenfolge der Feld-Initialisierung über `defaultFor()`.
 :::
-::::::
+:::::::::
 
 # Zugriff auf Member
 
@@ -526,7 +551,7 @@ protected Callable lookupMethod(InstanceValue receiver, String name, ClassDecl s
 }
 ```
 
-:::::: notes
+::::::: notes
 Eine Methode wird in L-Class wie eine normale Funktion innerhalb einer Klasse
 behandelt, wir verwenden sogar die `FunDecl` dafür im AST. Im Unterschied zu
 normalen Funktionen muss eine Methode aber Zugriff auf die Felder eines Objekts (und
@@ -551,15 +576,17 @@ Nameresolver und Interpreter müssen immer gemeinsam betrachtet werden.
 ::: tip
 <!-- TODO -->
 
-Das `staticTarget` ist hier ein Vorgriff auf L-Inherit. In L-Class ist der Wert erst einmal immer `null`.
+Das `staticTarget` ist hier ein Vorgriff auf L-Inherit. In L-Class ist der Wert erst
+einmal immer `null`.
 
 <!-- TODO -->
 :::
 
-:::: important
+::: important
 ## Keine Kopie der gebundenen Methode
 
-`createBoundMethod()` bindet `this` an die ausgewertete Instanz. Eine **zusätzliche Kopie beim Binden** würde die **Methode vom ursprünglichen Objekt lösen**.
+`createBoundMethod()` bindet `this` an die ausgewertete Instanz. Eine **zusätzliche
+Kopie beim Binden** würde die **Methode vom ursprünglichen Objekt lösen**.
 :::
 
 ::: tip
@@ -677,20 +704,20 @@ Funktion gehen dann alle Verweise auf `this` in das `this`-Environment und finde
 dort das gebundene Objekt - die Funktion greift über diesen Weg auf die Felder des
 Objekts zu ...
 :::
-::::::
+:::::::
 
 # Call-by-Value Semantik
 
 ::: notes
 Wir haben für Lispy die Entscheidung getroffen, dass wir analog zu C++ eine
-Call-by-Value-Semantik haben. Das bedeutet, dass beim Übergeben und Zuweisen von Werten diese
-stets kopiert werden. Ebenso wird bei Rückgaben kopiert.
+Call-by-Value-Semantik haben. Das bedeutet, dass beim Übergeben und Zuweisen von
+Werten diese stets kopiert werden. Ebenso wird bei Rückgaben kopiert.
 
 Bisher hatten wir nur einfache eingebaute Werte wie `IntVal`, die durch die
 verwendeten Record-Klassen in Java von sich aus *immutable* sind. Jetzt hantieren
 wir aber mit Objekten, die über `InstanceVal` repräsentiert sind, und die eigene
-Felder über eine interne Map besitzen. Deshalb müssen wir noch einmal zurückgehen und
-in den Interpretern für L-Var, L-Fun und jetzt L-Class die Copy-Semantik mit
+Felder über eine interne Map besitzen. Deshalb müssen wir noch einmal zurückgehen
+und in den Interpretern für L-Var, L-Fun und jetzt L-Class die Copy-Semantik mit
 einbauen.
 :::
 
@@ -722,7 +749,6 @@ protected Value copyValue(Value value) {
 ```
 
 ::: notes
-
 ``` java
     // InterpreterLfun, apply(FunVal fn, List<Value> args)
     // ...
@@ -735,7 +761,6 @@ protected Value copyValue(Value value) {
     }
     // ...
 ```
-
 :::
 
 ::: slides
@@ -758,22 +783,22 @@ protected Map<String, Value> copyFields(Map<String, Value> fields) {
 }
 ```
 
-::: notes
+:::: notes
 Kopien werden an jeder Wertgrenze erzeugt:
 
-- Variableninitialisierung
-- Argumentübergabe
-- `(object ...)`
-- Rückgabe
+-   Variableninitialisierung
+-   Argumentübergabe
+-   `(object ...)`
+-   Rückgabe
 
-Wenn in der Sprache eine richtige Zuweisung existiert, muss das entsprechend dort auch
-nachgezogen werden: Zuweisungen an Variablen und Felder.
+Wenn in der Sprache eine richtige Zuweisung existiert, muss das entsprechend dort
+auch nachgezogen werden: Zuweisungen an Variablen und Felder.
 
 ::: tip
 Mit einer Wertsemantik auch bei Rückgabe darf beispielsweise folgendes in Mini-C++
 nicht passieren:
 
-```c++
+``` cpp
 class Point {
 public:
     int x;
@@ -788,23 +813,28 @@ Point getPoint() {
 getPoint().x = 9;  // global.x == 9 (!)
 ```
 :::
-:::
+::::
 
 # Wrap-up
 
-TODO: anpassen
+-   `ClassVal` hält **Feldtypen** und **Methoden**
+-   `InstanceVal` hält **Klassenverweis** und **eigene Feldwerte**
 
--   **Repräsentation** über `BuiltinFunDef`
--   **Builtin-Aufruf im AST**: `CallExpr(VarExpr("print"), ...)`
-    `\newline`{=tex}(ohne Funktionsdefinition im Quelltext!)
--   **Statische Analyse**: Künstliche `FunDecl` macht Name und Signatur im globalen
-    Scope bekannt
--   **Laufzeit**: `NativeFunVal` stellt Java-Implementierung im globalen Environment
-    bereit
-    -   `FunVal` führt Lispy-Code aus
-    -   `NativeFunVal` verarbeitet ausgewertete Argumentwerte direkt
--   **Prelude:** Beide globale Einträge **vor Analyse und Ausführung** aus selber
-    `BuiltinFunDef`
+\smallskip
+
+-   `defaultFor(ClassType)` erzeugt eine Instanz mit typgerechten Feld-Defaultwerten
+-   `(object ...)` ersetzt ausgewählte Defaultwerte durch ausgewertete
+    Initialisierungen
+
+\smallskip
+
+-   Feldzugriffe lesen aus der Instanz
+-   Methodenzugriffe liefern ein gebundenes `FunVal`
+    -   Ein zusätzliches Closure-Environment bindet `this` an den Receiver
+
+\smallskip
+
+-   Objektwerte benötigen an den Wertübergängen eine rekursive Kopie ihrer Felder
 
 ::: readings
 In [@Nystrom2021] kann man in Kapitel 12 "Classes" nachlesen. Wir werden allerdings
@@ -812,53 +842,72 @@ einige Stellen etwas anders handhaben als im Buch.
 :::
 
 ::: outcomes
-TODO: anpassen
-
--   k2: Ich kann erklären, warum ein Builtin sowohl einen Eintrag im globalen Scope
-    als auch einen Wert im globalen Environment benötigt.
--   k2: Ich kann die Aufgaben von `BuiltinFunDef`, künstlicher `FunDecl` und
-    `NativeFunVal` voneinander abgrenzen.
--   k3: Ich kann aus Name, Parametertypen und Rückgabetyp einer Builtin-Funktion
-    eine passende künstliche `FunDecl` ableiten.
--   k3: Ich kann eine Builtin-Funktion im Prelude für semantische Analyse und
-    Ausführung registrieren.
--   k3: Ich kann für einen gegebenen `CallExpr` beschreiben, ob der Interpreter
-    `FunVal` oder `NativeFunVal` ausführt und welche Argumentwerte übergeben werden.
--   k4: Ich kann bei einer fehlerhaften Prelude-Einbindung prüfen, ob Signatur,
-    Laufzeitwert und globale Bindungen zusammenpassen.
+-   k2: Ich kann den Unterschied zwischen `ClassDecl`, `ClassVal` und `InstanceVal`
+    erklären.
+-   k2: Ich kann erklären, warum eine gebundene Methode ein zusätzliches Environment
+    mit `this` benötigt.
+-   k2: Ich kann beschreiben, wie `defaultFor()` und `(object ...)` Felder
+    initialisieren.
+-   k3: Ich kann für einen gegebenen Memberzugriff bestimmen, ob der Interpreter
+    einen Feldwert oder eine gebundene Methode liefert.
+-   k3: Ich kann für eine kleine Klasse die entstehenden Klassenwerte, Instanzen und
+    Environment-Bindungen skizzieren.
+-   k4: Ich kann anhand eines Programms prüfen, an welchen Wertübergängen eine
+    fehlende Objektkopie beobachtbare Auswirkungen hat.
 :::
 
 ::: challenges
 TODO: anpassen
 
-**Wo fehlt `print()`?**
-
-Betrachten Sie die folgenden drei Varianten der oben gezeigten L-Fun-Pipeline:
-
-1.  `print()` wird nur im globalen Scope gebunden.
-2.  `print()` wird nur im globalen Environment definiert.
-3.  `print()` wird in beiden Strukturen eingetragen.
-
-Notieren Sie für `(print 42)`, welche Variante funktioniert und an welcher Stelle
-die anderen scheitern: Namensauflösung, Typprüfung oder Ausführung.
-
-**Ein zweites Builtin entwerfen**
-
-Skizzieren Sie eine `BuiltinFunDef` `SQUARE` mit der Signatur `square : int -> int`,
-die das Quadrat ihres Arguments zurückgibt.
-
-Stellen Sie die beiden Einträge, die `preloadFun(SQUARE)` erzeugt, dar. Was sollte
-der Typechecker bei `(square 3)` und `(square (print 3))` feststellen?
-
-**Doppelte Bedeutung von print()**
-
-Betrachten Sie das folgende Lispy-L-Fun-Programm:
+**Zwei Objekte, eine Klasse**
 
 ``` clojure
-(defn print ((x:int)) : int
-  (return x))
-(print 42)
+(defc Counter
+    (def value : int)
+    (defn get () : int
+        (return (. this value))))
+
+(def a : Counter)
+(def b : Counter)
 ```
 
-Was passiert bei der Verarbeitung in unserer L-Fun-Pipeline und warum und wann?
+Zeichnen Sie das aktuelle Environment sowie den `ClassVal` und die beiden
+`InstanceVal`-Werte. Markieren Sie, welche Daten `a` und `b` gemeinsam nutzen und
+welche nicht. Was müsste sich bei einer späteren Änderung von `a.value` ändern - und
+was ausdrücklich nicht?
+
+Warum werden die Methoden nicht in jede Instanz kopiert?
+
+**Was steckt in der gebundenen Methode?**
+
+Betrachten Sie nach der Definition von `Counter` und `a` (s.o.) den Ausdruck
+`(. a get)` - ohne die Methode aufzurufen.
+
+Skizzieren Sie die Kette der Environments, die im resultierenden `FunVal` steckt.
+Tragen Sie ein, wo der Klassenwert, `a` und `this` gebunden sind. Ergänzen Sie
+anschließend die beim Aufruf neu entstehenden Environments und zeigen Sie, wie
+`(. this value)` seine Instanz erreicht.
+
+Was ginge schief, wenn `createBoundMethod()` das ursprüngliche Closure-Environment
+unverändert zurückgäbe?
+
+**Eine fehlende Kopie aufspüren**
+
+Mini-C++ erlaubt Feldzuweisungen und zwei Variablen werden so angelegt:
+
+``` clojure
+Point a;
+a.x = 7;
+Point b = a;
+b.x = 9;
+```
+
+Welche Werte sollten `a.x` und `b.x` nach der letzten Zeile gemäß der beabsichtigten
+Wertsemantik haben? Zeichnen Sie die Feld-Maps einmal mit und einmal ohne
+`copyValue()` bei der Initialisierung von `b`. Benennen Sie anschließend zwei
+weitere Stellen der Interpreter-Pipeline, an denen dieselbe Frage nach einer Kopie
+entsteht.
+
+Warum reicht `new HashMap<>(fields)` allein nicht aus, sobald ein Feld selbst wieder
+ein Objekt enthält?
 :::
