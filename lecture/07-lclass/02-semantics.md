@@ -38,13 +38,13 @@ direkt erkennbaren Aufruf einer `FunDecl` zulässig.
 :::::: columns
 ::: column
 ``` clojure
-(defc Point                             ;; ClassDecl("Point", [x], [m])
-    (def x : int)                       ;; VarDecl("x", "int")
-    (defn m () : int (return 11)))      ;; FunDecl("m", "int", (), BlockStmt(ReturnStmt(IntLiteral(11))))
+(defc Point
+    (def x : int)
+    (defn m () : int (return 11)))
 
-(def p : Point)                         ;; VarDecl("p", ClassType("Point"))
-(. p x)                                 ;; MemberAccessExpr(VarExpr("p"), "x")
-((. p m))                               ;; CallExpr( MemberAccessExpr(VarExpr("p"), "m"), () )
+(def p : Point)
+(. p x)
+((. p m))
 ```
 :::
 
@@ -53,38 +53,25 @@ direkt erkennbaren Aufruf einer `FunDecl` zulässig.
 Daraus ergibt sich nach dem Parsen dieser AST:
 :::
 
-TODO: "Diagramm" anpassen, dabei folgende Struktur nutzen:
-
-``` ebnf
-Expr   = IntLiteral(Int) | AddExpr(Expr, Expr) | SubExpr(Expr, Expr)
-Expr   = VarExpr(String)
-Stmt   = ExprStmt(Expr) | VarDecl(String, Type, Expr?) | BlockStmt([Stmt])
-Type   = IntType
-Expr   = CallExpr(Expr, [Expr])
-Stmt   = FunDecl(String, Type, [VarDecl], BlockStmt)
-Expr   = MemberAccessExpr(Expr, String) | ThisExpr()
-Stmt   = ClassDecl(String, [VarDecl], [FunDecl])
-Type   = ClassType(String)
-```
-
-    +-- VarDecl("a", int, IntLiteral(10))
-    +-- FunDecl("foo", int)
-    |   +-- Params
+    +-- ClassDecl("Point")
+    |   +-- fields
     |   |   +-- VarDecl("x", int)
-    |   +-- BlockStmt
-    |       +-- ExprStmt
-    |       |   +-- AddExpr
-    |       |       +-- VarExpr("x")
-    |       |       +-- VarExpr("x")
-    |       +-- ReturnStmt
-    |           +-- AddExpr
-    |               +-- VarExpr("x")
-    |               +-- VarExpr("a")
-    +-- ExprStmt
-        +-- CallExpr
-            +-- VarExpr("foo")
-            +-- Args
-                +-- IntLiteral(1)
+    |   +-- methods
+    |       +-- FunDecl("m", int)
+    |       |   +-- params
+    |       +-- BlockStmt
+    |           +-- ReturnStmt
+    |               +-- IntLiteral(11)
+    +-- VarDecl("p")
+    |   +-- ClassType("Point")
+    +-- MemberAccessExpr
+    |   +-- VarExpr("p")
+    |   +-- "x"
+    +-- CallExpr
+        +-- MemberAccessExpr
+            +-- VarExpr("p")
+            +-- "m"
+        +-- args
 ::::
 ::::::
 
