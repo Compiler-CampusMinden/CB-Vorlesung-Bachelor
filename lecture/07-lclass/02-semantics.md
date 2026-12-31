@@ -4,33 +4,23 @@ title: "L-Class: Semantische Analyse"
 ---
 
 ::: tldr
-TODO: anpassen
+Mit L-Class kommen Klassendeklarationen, Klassentypen, `this`, Objektausdrücke und
+Memberzugriffe zur semantischen Analyse hinzu. Der Nameresolver bindet den
+Klassennamen im umgebenden Scope und löst Klassentypen lexikalisch auf. Ein
+temporärer Scope dient dazu, doppelte Namen unter Feldern und Methoden
+zurückzuweisen; er ist nicht für spätere Memberzugriffe bestimmt. Für Methoden legt
+der Resolver einen zusätzlichen Scope mit `this` an. Dieser Scope muss der späteren
+Environment-Kette des Interpreters entsprechen, damit die berechneten Namenstiefen
+stimmen.
 
-Mit L-Fun erhalten Funktionen im AST eine Deklaration, Parameter und einen
-Funktionskörper; Aufrufe enthalten einen Callee-Ausdruck und eine Liste von
-Argumentausdrücken.
-
-Der Interpreter repräsentiert benutzerdefinierte Funktionen als `FunVal` mit
-Parametern, Körper und einer Referenz auf das Environment der Definition. Diese
-Referenz ermöglicht Closures: Eine Funktion kann später noch auf Namen aus ihrem
-Definitionskontext zugreifen.
-
-Beim Aufruf werden Callee und Argumente im aufrufenden Kontext evaluiert. Für jeden
-Aufruf entsteht ein neues Parameter-Environment als Kind des eingefangenen
-Environments; der Funktionskörper erhält anschließend einen eigenen Kind-Scope.
-Übergebene Argumente und gegebenenfalls Defaultwerte werden den Parametern
-zugeordnet. Ein `return` beendet die Ausführung des Körpers durch ein internes
-`ReturnSignal`, dessen Wert zum Ergebnis des Aufrufs wird.
-
-Der Nameresolver muss die beiden zusätzlichen Scopes spiegeln, damit seine
-berechneten Namenstiefen zur Environment-Kette passen. Er stellt außerdem sicher,
-dass `return` nur innerhalb einer Funktion vorkommt. Durch Hoisting werden
-Funktionsnamen bereits beim Betreten eines Scopes gebunden, sodass auch Aufrufe vor
-der textuellen Deklaration und gegenseitige Rekursion möglich sind.
-
-Der Typechecker prüft Funktionstyp, Argumentzahl, Argumenttypen und die Typen der
-Rückgabeausdrücke. Ausgelassene Argumente sind in dieser Modellierung nur bei einem
-direkt erkennbaren Aufruf einer `FunDecl` zulässig.
+Bei `(. obj member)` wird zunächst der Receiver-Ausdruck regulär analysiert. Der
+Membername wird dagegen nicht lexikalisch gesucht: Der Typechecker bestimmt anhand
+des statischen Klassentyps des Receivers, welches Feld oder welche Methode gemeint
+ist. Er hält die gefundene Memberdeklaration in einem Sidetable fest und liefert den
+Feldtyp beziehungsweise den Funktionstyp der Methode. Klassentypen werden über ihre
+aufgelöste `ClassDecl` verglichen, nicht über ihre Schreibweise/Namen. Bei
+`(object ...)` prüft der Typechecker die Feldnamen und die Typen der
+Initialisierungsausdrücke.
 :::
 
 # Klassen: Von der Eingabe zum AST
@@ -69,14 +59,14 @@ Daraus ergibt sich nach dem Parsen dieser AST:
     |   +-- "x"
     +-- CallExpr
         +-- MemberAccessExpr
-            +-- VarExpr("p")
-            +-- "m"
+        |   +-- VarExpr("p")
+        |   +-- "m"
         +-- args
 ::::
 ::::::
 
 ::: notes
-Wir haben für Klassen die Deklaration und die Instantiierung sowie den Umgang mit
+Wir haben für Klassen die Deklaration und die Instanziierung sowie den Umgang mit
 den Members gesehen. Diese müssen wir in unsere Pipeline einbauen. Dabei gilt es
 einige Randbedingungen zu beachten:
 
@@ -97,7 +87,7 @@ einige Randbedingungen zu beachten:
     -   Keine expliziten Sichtbarkeiten, alles "`public`"
     -   Objekterzeugung durch Definition einer Variablen `(def var Point)` oder
         `ObjExpr`
-        -   Bereitstellung eines automatischen parameterlosen Defaultkonstruktor
+        -   Bereitstellung eines automatischen parameterlosen Defaultkonstruktors
             (belegt alle Felder mit ihren Defaultwerten für den jeweiligen Typ)
         -   `ObjExpr` erzeugt neues Objekt mit angegebenen Initialisierungen:
             -   Es muss mindestens eine Initialisierung (Name, Ausdruck) angegeben
@@ -132,8 +122,8 @@ einige Randbedingungen zu beachten:
         -   Diesen Kindscope nutzt man nun, um eine **neue** Funktion zu definieren:
             -   Parameterliste und Liste der Statements im Body werden übernommen,
             -   als Closure-Scope wird der Kindscope mit dem `this` benutzt.
-    -   Übergabe von Objekten an Funktion und Rückgabe stets per Call-by-Value
-        (tiefe Kopie)
+    -   Übergabe von Objekten an Funktion und Rückgabe stets per **Call-by-Value**
+        (tiefe Kopie -\> Laufzeit, vgl. [L-Class: Laufzeit](03-runtime.md))
     -   Klassen können verschachtelt definiert werden, beispielsweise in einem
         lokalen Scope o.ä.
 
@@ -154,33 +144,32 @@ wir im Nameresolver in `resolve(stmt)` als neuen Fall ein:
 :::
 
 ``` java
-protected final Deque<Set<Stmt>> memberDeclContexts = new ArrayDeque<>();
-
     // NameResolverLclass, resolve(stmt)
     case ClassDecl cls -> {
-        enterClassContext(cls); // member access needs qualified name in methods
         scope.bind(cls.name(), cls);
 
+        // check for duplicate member names
         beginScope();
-        hoistFunctions(cls.methods(), scope); // try to bind method in scope, avoid duplicates
-        cls.fields().forEach(this::resolve);  // try to bind field in same scope, avoid duplicates
+        hoistFunctions(cls.methods(), scope); // bind method in scope, avoid duplicates
+        cls.fields().forEach(this::resolve);  // bind field in scope, avoid duplicates
         endScope();
 
+        // resolve remaining method structure: params and method body
         beginScope();
-        scope.bind("this", cls); // "this" in a scope between enclosing and parameter scope
+        scope.bind("this", cls); // "this" in scope between enclosing and parameter scope
         cls.methods().forEach(this::resolve);
         endScope();
-
-        leaveClassContext();
     }
 ```
 
-:::: notes
+:::::: notes
 Wir binden zunächst den Deklarationsknoten im AST an den Klassennamen im aktuellen
-Scope.
+Scope. Damit kann dieser Klassenname sowohl für Felder als auch in den Methoden als
+Typ verwendet werden. Bei Feldern wollen wir dies eigentlich nicht - hier wird der
+Typchecker eine entsprechende Regel bekommen.
 
 Um die Eindeutigkeit der Membernamen zu prüfen, greifen wir zu einem Trick: Wir
-verwenden einen Wegwerf-Scope und "hoisten" die Methoden darin und lösen
+verwenden einen "Wegwerf"-Scope und "hoisten" die Methoden darin und lösen
 anschließend die Felder über die bereits existierende `VarDecl`-Behandlung auf.
 Dabei werden die Methodennamen und die Feldnamen im aktuellen (Wegwerf-) Scope
 gebunden. Da Member später nicht lexikalisch aufgelöst werden, sondern immer nur
@@ -196,30 +185,26 @@ die Klasse. Dann lösen wir jede Methode wie eine `FunDecl` auf. Später im
 Interpreter werden wir ebenso vorgehen, d.h. die jetzt berechneten Suchtiefen
 (lexikalische Auflösung) passen dann ...
 
-Wir müssen jetzt aber noch sicherstellen, dass innerhalb von Methoden keine Member
-unqualifiziert zugegriffen werden. Deshalb legen wir zu Beginn der Bearbeitung der
-`ClassDecl` ein neues Set an und legen alle Member dort ab. Da Klassen verschachtelt
-definiert werden dürfen, brauchen wir einen Stack, der oberste Eintrag gehört zur
-aktuellen Klasse:
+::: tip
+Der Wegwerf-Scope bindet alle Membernamen werden in sich - Duplicate werden über das
+Scope-System zurückgewiesen. Anschließend wird der Wegwerf-Scope wieder entfernt.
+Für das Auflösen der Methodenkörper wird ein **neuer** Scope erzeugt.
 
-``` java
-protected void enterClassContext(ClassDecl cls) {
-    Set<Stmt> members = Collections.newSetFromMap(new IdentityHashMap<>());
-    members.addAll(cls.fields());
-    members.addAll(cls.methods());
-    memberDeclContexts.push(members);
-}
+Ein unqualifizierter Zugriff auf ein Feld `x` in einem Methodenkörper taucht als
+`VarExpr("x")` im AST auf. Er wird bereits beim Auflösen der Methodenkörper bei
+`super.resolve(e)` als unbekannter Name scheitern, da der Wegwerf-Scope mit der
+Member-Bindung für `x` nicht mehr existiert. Falls ein äußerer lexikalischer Name
+`x` existiert, wird dieser aufgelöst - das entspricht den Lispy-Regeln zur
+lexikalischen Auflösung.
 
-protected void leaveClassContext() {
-    memberDeclContexts.pop();
-}
-```
+Analog beim unqualifizierten Zugriff auf eine Methode `m()` in einem Methodenkörper:
+Diese taucht als `CallExpr(VarExpr("m"), ())` im AST auf. Sie wird ebenfalls beim
+Auflösen der Methodenkörper bei `super.resolve(e)` als unbekannter Name scheitern,
+da der Wegwerf-Scope mit der Bindung der Methodennamen bereits entfernt wurde.
+:::
 
-Nach Beendigung der Bearbeitung holen wir den obersten Eintrag wieder vom Stack
-herunter.
-
-Die Prüfung, ob ein Member wie ein normaler Name genutzt (und gefunden) wurde,
-machen wir bei den Expressions.
+Da wir kein Hoisting und keine Vorwärtsdeklarationen für Klassen haben, können
+Lispy-Klassen nur jeweilse bereits vollständig definierte andere Klassen nutzen.
 
 ::: important
 ## Die Auflösung der Member einer Klasse erfolgt **nicht lexikalisch**!
@@ -237,7 +222,18 @@ wenn wir eine `MemberAccessExpr(Expr receiver, String memberName)` haben: Den
 Receiver lösen wir normal *vertikal* über die Scopes auf, das Member dann über die
 gefundene Klasse *seitlich*.
 :::
-::::
+
+::: important
+## Der künstliche "this"-Scope muss zur späteren Environment-Kette passen
+
+Die vom Nameresolver berechnete Suchtiefe ist nur dann richtig, wenn der Interpreter
+zwischen Klassen-Closure und Parameter-Environment ebenfalls denselben zusätzlichen
+`this`-Scope anlegt (was er tun wird - siehe [L-Class: Laufzeit](03-runtime.md)).
+
+Beide Systeme (Nameresolver und Interpreter) müssen also **gemeinsam betrachtet
+werden und eng aufeinander abgestimmt** sein.
+:::
+::::::
 
 # Namensauflösung der neuen Expressions
 
@@ -255,11 +251,6 @@ anlegen:
     case ThisExpr e -> sema.thisDecls.put(e, scope.resolve("this"));
 
     case MemberAccessExpr(Expr rec, String mem) -> resolve(rec);
-
-    case VarExpr e -> {
-        super.resolve(e); // as before
-        enforceQualifiedAccess(e); // members must be accessed via 'this'
-    }
 ```
 
 ::: notes
@@ -269,30 +260,13 @@ Name-/Initausdruck-Paaren. Wir lösen jedes dieser Elemente auf.
 Für jede `ThisExpr` muss lexikalisch gesucht werden. Da wir in den Methoden einen
 künstlichen Scope mit `this` angelegt hatten, sollten wir innerhalb von Methoden
 `this` in der passenden Höhe finden. Dies tragen wir analog zur `VarDecl` in einen
-Sidetable ein: Welche `ClassDecl` haben wir gefunden, und wieviele Schritte mussten
+Sidetable ein: Welche `ClassDecl` haben wir gefunden, und wie viele Schritte mussten
 wir nach oben gehen?
 
 Bei einer `MemberAccessExpr` haben wir als `Expr` den Ausdruck, der zum Objekt
 evaluieren muss. Das kann auch `ThisExpr` sein! Diesen Ausdruck lösen wir wie immer
 lexikalisch auf. Den Membernamen dagegen untersuchen wir nicht lexikalisch - hier
 muss die Auflösung über die Klassenstruktur erfolgen. Das erledigt der Typechecker.
-
-Die `VarExpr` hatten wir bereits in L-Var behandelt. Jetzt ergänzen wir noch die
-Prüfung für den qualifizierten Zugriff auf Member. Wann immer wir eine `VarExpr`
-untersuchen, beispielsweise ein `x` in einem Methodenkörper, laufen wir in den Fall
-für die `VarExpr` hinein. Wir lösen den Namen `x` lexikalisch auf
-(`super.resolve(e)`) und tragen das zugehörige Deklarationsobjekt im AST (plus die
-Suchtiefe) im `varDecls`-Sidetable (`sema.varDecls`) ein. Jetzt müssen wir
-eigentlich nur schauen, ob der Deklarationsknoten zu einer der Memberdeklarationen
-aus der aktuellen Klassen gehört und dann einen Fehler auslösen:
-
-``` java
-protected void enforceQualifiedAccess(VarExpr e) {
-    // methods need qualified name to access members, i.e. "this->x" or "this->m()"
-    if (!memberDeclContexts.isEmpty() && memberDeclContexts.peek().contains(sema.varDecls.get(e).decl()))
-        throw new RuntimeException("member access must be qualified using 'this'");
-}
-```
 
 Wir müssen außerdem `resolve(type)` ergänzen: Der Name im `ClassType` muss
 lexikalisch aufgelöst werden, auch dieses Resolve-Ergebnis tragen wir in einem neuen
@@ -315,9 +289,9 @@ public class SemaInfo {
     public Scope globalScope = new Scope();
     public Env globalEnv = new Env();
 
-    public Map<VarExpr, LexicalResolution> varDecls = new IdentityHashMap<>();
-    public Map<ThisExpr, LexicalResolution> thisDecls = new IdentityHashMap<>();
-    public Map<ClassType, LexicalResolution> typeDecls = new IdentityHashMap<>();
+    public Map<VarExpr, Resolution> varDecls = new IdentityHashMap<>();
+    public Map<ThisExpr, Resolution> thisDecls = new IdentityHashMap<>();
+    public Map<ClassType, Resolution> typeDecls = new IdentityHashMap<>();
 
     public Map<MemberAccessExpr, Stmt> memberDecls = new IdentityHashMap<>();
 
@@ -329,9 +303,12 @@ public class SemaInfo {
 
 ::: notes
 Wir hatten bereits für `VarExpr` die Auflösung festgehalten: Welche `VarDecl` gehört
-dazu, und wie viele Schritte muss man in der Scope-Hierarchie nach oben gehen?
+dazu, und wie viele Schritte muss man in der Scope-Hierarchie nach oben gehen? Dazu
+hatten wir die Klasse `Resolution` definiert: `Resolution(Stmt decl, int depth)`.
 
-Nun brauchen wir das auch für `ThisExpr` und `ClassType`.
+Nun brauchen wir das auch für `ThisExpr` und `ClassType`. Ein `this` wird innerhalb
+von Methoden auf die im künstlichen `this`-Scope gebundene `ClassDecl` aufgelöst.
+Der Name im `ClassType` wird lexikalisch zu der passenden Deklaration aufgelöst.
 
 Für den Typechecker und Interpreter ist es wichtig, für eine `MemberAccessExpr`
 festhalten zu können, wohin der Member-Name aufgelöst wurde (Deklarationsknoten im
@@ -347,6 +324,16 @@ Insbesondere brauchen wir eine Zuordnung von (im Interpreter) verarbeiteten
 `ClassDecl`-Knoten im AST zu den daraus in L-Class neu erzeugten `ClassValue`-Werten
 im Environment. Dies werden wir noch in [L-Class: Laufzeit](03-runtime.md) genauer
 sehen.
+
+Überblick über die Sidetables in Sprachversion L-Class:
+
+| Sidetable     | Auflösung                                      | Schreiben                                 | Lesen                                    |
+|---------------|------------------------------------------------|-------------------------------------------|------------------------------------------|
+| `varDecls`    | `VarExpr` zu `VarDecl` plus Tiefe              | `NameResolverLvar`                        | Typechecker, Interpreter                 |
+| `thisDecls`   | `ThisExpr` zu `ClassDecl` plus Tiefe           | `NameResolverLclass`                      | Typechecker, Interpreter                 |
+| `typeDecls`   | `ClassType` zu `ClassDecl` plus Tiefe          | `NameResolverLclass`                      | Typechecker, Interpreter                 |
+| `memberDecls` | `MemberAccessExpr` zu `VarDecl` oder `FunDecl` | `TypeCheckerLclass`                       | `TypeCheckerLclass`, `InterpreterLclass` |
+| `classValues` | `ClassDecl` zu `ClassValue`                    | `InterpreterLclass`, `SemaInfo` (Prelude) | Interpreter                              |
 :::
 
 # Typprüfen der Klassendeklaration
@@ -397,7 +384,7 @@ Deklarationsknoten tatsächlich eine `ClassDecl` ist ...
 
 Zusätzlich müssen wir im Typechecker zwei unterschiedliche `ClassType`-Knoten im AST
 vergleichen können. Es kann ja vorkommen, dass an unterschiedlichen Stellen im
-Programm auf die selbe Klasse verwiesen wird, beispielsweise wenn zwei Variablen der
+Programm auf dieselbe Klasse verwiesen wird, beispielsweise wenn zwei Variablen der
 Klasse `C` angelegt werden, gibt es im AST zwei verschiedene
 `ClassType("C")`-Knoten. Bei der Namenauflösung wurde für beide ein
 Deklarationsknoten gefunden und im Sidetable `typeDecls` festgehalten - hoffentlich
@@ -407,12 +394,13 @@ Dazu reicht es nicht, einfach die gekapselten Strings zu vergleichen, sondern wi
 müssen das zugehörige `ClassDecl` finden und auf Objektgleichheit prüfen.
 Prinzipiell könnten wir dazu über den Sidetable `typeDecls` gehen und für beide
 `ClassType`-Knoten jeweils die `ClassDecl` herausfischen und diese dann vergleichen.
-Das passiert leider relativ oft, sodass es sich lohnt, beim Auflösen der `ClassType`
-ein neues Objekt anzulegen und dort die `ClassDecl` mit zu speichern.
+Das passiert leider relativ oft, sodass es sich lohnt, beim Typprüfen der
+`ClassType` ein neues `ResolvedClassType`-Objekt anzulegen und dort die `ClassDecl`
+zu speichern.
 :::
 
 ``` java
-public record ResolvedClassType(String name, ClassDecl declaration) implements Type {}
+record ResolvedClassType(String name, ClassDecl declaration) implements Type {}
 ```
 
 ``` java
@@ -422,8 +410,9 @@ protected Type check(Type syntaxType) {
 
     if (syntaxType instanceof ClassType ct) {
         Stmt decl = sema.typeDecls.get(ct).decl();
-        if (decl instanceof ClassDecl clsDecl) return new ResolvedClassType(clsDecl);
-        throw new RuntimeExpeception("unresolved class type");
+        if (decl instanceof ClassDecl clsDecl)
+            return new ResolvedClassType(ct.name(), clsDecl);
+        throw new RuntimeException("unresolved class type");
     }
 
     return super.check(syntaxType);
@@ -433,11 +422,11 @@ protected Type check(Type syntaxType) {
 protected void sameType(Type expected, Type actual) {
     if (expected instanceof ResolvedClassType a && actual instanceof ResolvedClassType b) {
         if (a.declaration() != b.declaration())
-            throw new RuntimeExpeception("mismatch in classdecl nodes");
+            throw new RuntimeException("mismatch in classdecl nodes");
         return;
     }
     if (expected instanceof ClassType || actual instanceof ClassType)
-        throw new RuntimeExpeception("(internal) unresolved class type in comparison");
+        throw new RuntimeException("(internal) unresolved class type in comparison");
     super.sameType(expected, actual);
 }
 ```
@@ -450,7 +439,7 @@ die Typprüfungen.
 # Typprüfen der neuen Expressions
 
 ::: notes
-Wir haben drei neue Expression in L-Class: `ThisExpr`, `ObjExpr` und
+Wir haben drei neue Expressions in L-Class: `ThisExpr`, `ObjExpr` und
 `MemberAccessExpr`. Die ersten beiden sind relativ einfach in der Typprüfung:
 
 Eine `ThisExpr` kapselt nichts. Aber wir müssen prüfen, ob wir aktuell in einer
@@ -466,9 +455,12 @@ lösen wir über `check(klass)` auf und bekommen ein `ResolvedClassType` mit dem
 zugehörigen `ClassDecl`-Knoten. Darin haben wir die Liste der in der Klasse
 deklarierten Felder samt ihrer Typen - jetzt müssen wir nur noch die Liste `fields`
 (die Initialisierungsausdrücke) durchgehen und schauen, (a) dass in `fields` kein
-Name mehrfach vorkommt, (b) dass die Namen den Feldnamen entsprechend, und (c) dass
-schließlich die Typen der Init-Ausdrücke (per `check()` auswerten) den deklarierten
-Feldtypen entspricht.
+Name mehrfach vorkommt, (b) dass die Namen deklarierten Feldern entsprechen, und (c)
+dass schließlich die Typen der Init-Ausdrücke (per `check()` auswerten) den
+deklarierten Feldtypen entspricht. (Über den Parser/die Grammatik ist
+sichergestellt, dass `ObjExpr` mindestens einen Initialisierungsausdruck enthält.
+Fehlende Felder werden wie gewohnt mit den zum Typ passenden Defaultwerten
+initialisiert.)
 
 Die `MemberAccessExpr` ist dagegen interessanter:
 :::
@@ -500,7 +492,7 @@ Wir haben drei verschiedene Stellen, wo uns eine `MemberAccessExpr` begegnen kan
 (a) lesend in einem Ausdruck,
 (b) schreibend als Ziel in einer Zuweisung, und
 (c) als Methodenaufruf. Zusätzlich ist der "Receiver" der `MemberAccessExpr` eine
-    Expression, die wir sich zu einer Klasse (`ClassDecl`) auflösen lassen muss:
+    Expression, deren Typ sich zu einem Klassentyp auflösen lassen muss:
     `check(receiver)` liefert den `ResolvedClassType` mit der verpackten
     `ClassDecl`. Die ist oben im Beispiel in der Methode `lookupClass()` verpackt.
 
@@ -509,10 +501,10 @@ Dann müssen wir das Member mit dem angegebenen Namen in der Klasse suchen. Die
 Methoden. Wir hatten bereits geprüft, dass keine Membernamen mehrfach vorkommen,
 d.h. wir können jetzt einfach nacheinander durch die Liste der Felder und dann durch
 die Liste der Methoden gehen und nach dem Namen suchen. Das ist in die Methode
-`lookupMember()` verpackt. Das Ergebis ist der Deklarationsknoten im AST des
+`lookupMember()` verpackt. Das Ergebnis ist der Deklarationsknoten im AST des
 gefundenen Members, also eine `VarDecl` bei einem Feld bzw. eine `FunDecl` bei einer
-Methode. Dieses Ergebnis legen wir im neuen Sidetable `memberDecls` für ab, damit
-wir später diese Auflösung nicht erneut machen müssen.
+Methode. Dieses Ergebnis legen wir im neuen Sidetable `memberDecls` ab, damit wir
+später diese Auflösung nicht erneut machen müssen.
 
 ::: tip
 Die drei Methoden `lookupClass()`, `lookupMember()` und `checkMethodAccess()` sind
@@ -555,19 +547,24 @@ werden und den dann in L-Var implementierten Basisfall (linke Seite der Zuweisun
 ist eine Variable) ergänzen: Wenn auf der linken Seite der Zuweisung eine
 `MemberAccessExpr` auftaucht, sollte im Sidetable `memberDecls` zu dieser
 `MemberAccessExpr` besser ein `VarDecl` gespeichert sein! Sonst würden wir
-versuchen, einer Funktion etwas zuzuweisen, in C++ etwa so `obj.m() = 7;` (autsch!).
+versuchen, einer Methode `m()` etwas zuzuweisen, in C++ etwa so `obj.m = 7;`
+(autsch!).
 ::::
 
 # Wrap-Up
 
-TODO: anpassen
+-   Klassennamen und `this` werden **lexikalisch** aufgelöst (Scopes)
+-   Membernamen werden über den Klassentyp des Receivers aufgelöst
 
--   Interpretation von Funktionen:
-    -   `FunVal`: Wert für Funktionen (Parameter, Körper, Definitions-Environment)
-    -   Jeder Aufruf erzeugt eigene Scopes: Closure-Environment -\> Parameter -\>
-        Body
-    -   `return`: Ergebniswert per `ReturnSignal` (Exception) [(und über `finally`
-        wird das aufrufende Environment wieder hergestellt)]{.notes}
+\smallskip
+
+-   Gebundene Methoden: `this`-Scope/-Environment muss in Resolver und Interpreter
+    an derselben Position liegen
+
+\smallskip
+
+-   Zwei Klassentypen sind gleich, wenn sie dieselbe `ClassDecl` bezeichnen
+-   Memberzugriff hat den Typ des Feldes oder den Funktionstyp der Methode
 
 ::: readings
 In [@Nystrom2021] kann man in Kapitel 12 "Classes" nachlesen. Wir werden allerdings
@@ -575,107 +572,75 @@ einige Stellen etwas anders handhaben als im Buch.
 :::
 
 ::: outcomes
-TODO: anpassen
-
--   k2: Ich kann erklären, warum eine Closure das Environment ihrer Definition und
-    nicht das Environment ihres Aufrufs verwendet.
--   k2: Ich kann erläutern, weshalb Parameter und Funktionskörper in diesem Entwurf
-    zwei aufeinanderfolgende Scopes bilden.
--   k3: Ich kann für einen gegebenen Funktionsaufruf die entstehenden Environments
-    und die Bindungen der Parameter skizzieren.
--   k3: Ich kann für einen direkten Funktionsaufruf prüfen, ob Argumentzahl,
-    Argumenttypen und fehlende Defaultwerte zulässig sind.
--   k3: Ich kann den Resolver für `FunDecl` und `ReturnStmt` so ergänzen, dass
-    Namenstiefen und die Gültigkeit von `return` korrekt bestimmt werden.
--   k4: Ich kann bei einem fehlerhaften Aufruf mit Closure oder Rekursion
-    feststellen, ob die Ursache im Hoisting, in der Scope-Tiefe oder in der
-    Wiederverwendung eines Aufruf-Environments liegt.
+-   k2: Ich kann erklären, warum Klassennamen lexikalisch, Membernamen aber über den
+    Klassentyp des Receivers aufgelöst werden.
+-   k2: Ich kann erläutern, wozu der temporäre Member-Scope und der zusätzliche
+    `this`-Scope dienen.
+-   k3: Ich kann für einen gegebenen `this`- oder Klassentyp-Ausdruck die
+    lexikalische Auflösung und ihren Sidetable-Eintrag bestimmen.
+-   k3: Ich kann für `(. obj member)` die passende Memberdeklaration und den
+    resultierenden Typ ermitteln.
+-   k3: Ich kann bei einer `(object ...)`-Form doppelte oder unbekannte Feldnamen
+    und unpassende Initialisierungstypen erkennen.
+-   k4: Ich kann bei einer falschen Namenstiefe prüfen, ob der `this`-Scope im
+    Resolver und in der vorgesehenen Environment-Kette übereinstimmt.
 :::
 
 ::: challenges
-TODO: anpassen
-
-**Closure: Definitions-Environment oder Aufruf-Environment**
-
-Betrachten Sie das folgende Programm:
+**Zwei Wege der Namensauflösung**
 
 ``` clojure
-(def x : int 10)
+(def x : int 7)
 
-(defn makeReader () : (() -> int)
-    (let ((x : int 20))
-        (defn readX () : int
-            (return x))
-        (return readX)))
+(defc Point
+    (def x : int)
+    (defn getX () : int
+        (return (. this x))))
 
-(def readX : (() -> int) (makeReader))
-
-(let ((x : int 30))
-    (readX))
+(def p : Point)
+(. p x)
 ```
 
-1.  Zeichnen Sie die relevanten Environments zum Zeitpunkt der Definition und zum
-    Zeitpunkt des Aufrufs von `readX`.
-2.  Markieren Sie, welches Environment `readX` als Closure speichert.
-3.  Welchen Wert liefert `(readX)`? Begründen Sie Ihre Antwort anhand der
-    Environment-Kette.
-4.  Was wäre anders, wenn das Parameter-Environment von `readX` ein Kind des
-    Environments an der Aufrufstelle wäre?
+1.  Wie wird das `this` in `getX()` aufgelöst, und wie wird anschließend das Member
+    `x` in `(. this x)` gefunden?
+2.  Welche Deklaration bezeichnet `x` in `(. p x)`?
+3.  Welche dieser Auflösungen benötigen eine lexikalische Suchtiefe?
 
-**Defaultwerte: Reihenfolge beim Binden**
+**Gleicher Name, unterschiedlicher Klassentyp**
+
+``` clojure
+(defc Box
+    (def value : int))
+
+(let ()
+    (defc Box
+        (def value : int))
+    (def inner : Box))
+
+(def outer : Box)
+```
+
+-   Auf welche `ClassDecl` zeigen die Klassentypen von `inner` und `outer`?
+-   Warum reicht der Vergleich der beiden Strings `"Box"` zur Typgleichheit nicht
+    aus?
+-   Welche Information muss der Resolver für beide `ClassType`-Knoten festhalten?
+
+**Fehler in einem Objektausdruck finden**
 
 Betrachten Sie:
 
 ``` clojure
-(defn addOffset ((x:int) (y:int (+ x 1))) : int
-    (return (+ x y)))
+(defc Point
+    (def x : int)
+    (def y : int))
 
-(addOffset 10)
+(object Point (x 2) (x 3))
+(object Point (z 2))
+(object Point (x true))
 ```
 
-1.  Verfolgen Sie den Aufruf `(addOffset 10)` mit dieser Reihenfolge. In welchem
-    Environment wird `(+ x 1)` ausgewertet? Ist `x` zu diesem Zeitpunkt bereits
-    gebunden?
-2.  Was ergibt die Auswertung, wenn die Parameter stattdessen der Reihe nach
-    gebunden werden?
-3.  Formulieren Sie den Binde- und Auswertungsablauf als Pseudocode. Verwenden Sie
-    dabei zunächst das Argument für `x` und werten Sie danach den Defaultwert für
-    `y` aus.
-
-**Hoisting, Resolver und Environment-Kette**
-
-Betrachten Sie:
-
-``` clojure
-(defn even ((n:int)) : bool
-    (if (== n 0)
-        (return true)
-        (else (return (odd (- n 1))))))
-
-(defn odd ((n:int)) : bool
-    (if (== n 0)
-        (return false)
-        (else (return (even (- n 1))))))
-
-(even 4)
-```
-
-Zusätzlich betrachten Sie diesen fehlerhaften Ausschnitt:
-
-``` clojure
-(defn outside () : int
-    (return 1))
-
-(return 2)
-```
-
-1.  Für `even` und `odd`: Erklären Sie, warum der Aufruf von `odd` innerhalb von
-    `even` auch dann aufgelöst werden kann, wenn `odd` im Programmtext noch nicht
-    verarbeitet wurde.
-2.  Skizzieren Sie, welche Einträge beim Betreten des globalen Scopes im Resolver
-    und im Interpreter vorab angelegt werden.
-3.  Erklären Sie, warum der Interpreter die `FunVal`-Werte vor der normalen
-    Ausführung der Statements benötigt.
-4.  Für den zweiten Ausschnitt: Welche `return`-Anweisung muss der Resolver
-    zurückweisen, und woran erkennt er das?
+Ordnen Sie jedem Ausdruck die (ggf.) verletzte Regel zu. Skizzieren Sie anschließend
+für einen gültigen Ausdruck `(object Point (x 2))`, welche Prüfungen der Typechecker
+durchführt. Halten Sie fest, welchen Defaultwert `y` nach Ihrer festgelegten
+Sprachregel erhält.
 :::
