@@ -42,15 +42,15 @@ den entsprechenden C-If-Bausteinen ab und ergänzen Sie die neuen Fälle.
 ::: important
 ## Waschzettel: In (Mini-) C++ sieht es so aus ...
 
-| Zweck | L-If (Lispy) | C-If (Mini-C++) |
-|:-------------------|:----------------------------------|:-----------------------------|
-| Wahrheitswerte | `true`, `false` | `true`, `false` |
-| Typ | `bool` | `bool` |
-| Vergleiche | `(< 4 5)`, `(> 5 2)`, `(== true true)`, `(!= true false)` | `4 < 5`, `5 > 2`, `true == true`, `true != false` |
-| Verzweigung (ohne `else`-Teil) | `(if eform sform+)` | `if (cond) { stmt+ }` |
-| Verzweigung (mit `else`-Teil) | `(if eform sform+ (else sform+))` | `if (cond) { stmt+ } else { stmt+ }` |
-| Schleifen | `(times 5 (i) sform+)` | `int i=0; while (i<5) { stmt+; i=i+1; }` |
-| Schleifen (`for`) | n.a. | `for (int i=0 ; i<5 ; i=i+1) { stmt+ }` |
+| Zweck                          | L-If (Lispy)                                              | C-If (Mini-C++)                                   |
+|:-------------------------------|:----------------------------------------------------------|:--------------------------------------------------|
+| Wahrheitswerte                 | `true`, `false`                                           | `true`, `false`                                   |
+| Typ                            | `bool`                                                    | `bool`                                            |
+| Vergleiche                     | `(< 4 5)`, `(> 5 2)`, `(== true true)`, `(!= true false)` | `4 < 5`, `5 > 2`, `true == true`, `true != false` |
+| Verzweigung (ohne `else`-Teil) | `(if eform sform+)`                                       | `if (cond) { stmt+ }`                             |
+| Verzweigung (mit `else`-Teil)  | `(if eform sform+ (else sform+))`                         | `if (cond) { stmt+ } else { stmt+ }`              |
+| Schleifen                      | `(times 5 (i) sform+)`                                    | `int i=0; while (i<5) { stmt+; i=i+1; }`          |
+| Schleifen (`for`)              | n.a.                                                      | `for (int i=0 ; i<5 ; i=i+1) { stmt+ }`           |
 
 In C++ können Sie in den Blöcken der Verzweigung oder Schleifen auch mehrere
 Statements ausführen (wie in Lispy auch). Die `for`-Schleife muss nur in der
