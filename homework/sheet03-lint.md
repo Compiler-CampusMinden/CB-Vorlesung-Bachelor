@@ -174,15 +174,15 @@ für mindestens drei Beispiele.
 
 Zum Verständnis des obigen `hello.cpp` benötigen Sie nur wenige Konstrukte:
 
-| Zweck                    | C++                            | Java                 | L-Int          | C-Int          |
-|:-------------------------|:-------------------------------|:---------------------|:---------------|:---------------|
-| Integer-Variable anlegen | `int result = 42;`             | `int result = 42;`   | n.a.           | n.a.           |
-| Addition                 | `1 + 2`                        | `1 + 2`              | `(+ 1 2)`      | `1 + 2`        |
-| Subtraktion              | `7 - 2`                        | `7 - 2`              | `(- 7 2)`      | `7 - 2`        |
-| Klammerung               | `(1 + 2)`                      | `(1 + 2)`            | `(+ 1 2)`      | `(1 + 2)`      |
-| Ausgabe einer Variablen  | `std::cout << result << '\n';` | `IO.println(result)` | n.a.           | n.a.           |
-| Zeilenkommentar          | `// Kommentar`                 | `// Kommentar`       | `;; Kommentar` | `// Kommentar` |
-| Import von Bibliotheken  | `#include <iostream>`          | `import ...;`        | n.a.           | n.a.           |
+| Zweck | C++ | Java | L-Int | C-Int |
+|:-------------------|:-----------------------|:----------------|:------------|:------------|
+| Integer-Variable anlegen | `int result = 42;` | `int result = 42;` | n.a. | n.a. |
+| Addition | `1 + 2` | `1 + 2` | `(+ 1 2)` | `1 + 2` |
+| Subtraktion | `7 - 2` | `7 - 2` | `(- 7 2)` | `7 - 2` |
+| Klammerung | `(1 + 2)` | `(1 + 2)` | `(+ 1 2)` | `(1 + 2)` |
+| Ausgabe einer Variablen | `std::cout << result << '\n';` | `IO.println(result)` | n.a. | n.a. |
+| Zeilenkommentar | `// Kommentar` | `// Kommentar` | `;; Kommentar` | `// Kommentar` |
+| Import von Bibliotheken | `#include <iostream>` | `import ...;` | n.a. | n.a. |
 
 **Wichtig**: Dieser Programmrahmen und diese Konstrukte sind notwendig, um ein
 minimales C++-Programm mit dem clang/gcc zu übersetzen. Der Sprachumfang von C-Int,
