@@ -49,20 +49,20 @@ bestehende ANTLR-Pipeline aus C-If.
 :::: important
 ## Waschzettel: In (Mini-) C++ sieht es so aus ...
 
-| Zweck | L-Fun (Lispy) | C-Fun (Mini-C++) |
-|:----------------|:----------------------------------|:--------------------------------|
-| Funktionsdefinition | `(defn foo ((x:int)) : int  ...)` | `int foo(int x) { ... }` |
-| Rückgabe mit Wert | `(return (+ x 1))` | `return x+1;` |
-| Aufruf als Ausdruck | `(foo 1)` | `foo(1)` |
-| Aufruf als Statement | `(foo 1)` | `foo(1);` |
-| Aufruf über Ausdruck | `((makeAdder 5) 3)` | n.a. |
-| Funktion ohne Rückgabewert | `: void` | `void` |
-| Funktionen und Scopes | `definition scope <- parameter scope <- function body scope` | `global scope <- parameter scope <- function body scope` |
-| Defaultparameter | `(defn f ((x:int 42) (y:int)) : int  ...)` | n.a. |
-| Hoisting | für Funktionen, pro Scope | **für Funktionen, globaler Scope** |
-| Funktionswerte und Closures | `(def a : ((int) -> int) foo)  (a 3)` | n.a. |
-| Rekursive Funktionen | `(defn bar (()) : void  (bar))` | `void bar() { bar(); }` |
-| Native Funktion (Ausgabe) | `(print 42)` | `print_int(42);` |
+| Zweck                       | L-Fun (Lispy)                                                | C-Fun (Mini-C++)                                         |
+|:----------------------------|:-------------------------------------------------------------|:---------------------------------------------------------|
+| Funktionsdefinition         | `(defn foo ((x:int)) : int  ...)`                            | `int foo(int x) { ... }`                                 |
+| Rückgabe mit Wert           | `(return (+ x 1))`                                           | `return x+1;`                                            |
+| Aufruf als Ausdruck         | `(foo 1)`                                                    | `foo(1)`                                                 |
+| Aufruf als Statement        | `(foo 1)`                                                    | `foo(1);`                                                |
+| Aufruf über Ausdruck        | `((makeAdder 5) 3)`                                          | n.a.                                                     |
+| Funktion ohne Rückgabewert  | `: void`                                                     | `void`                                                   |
+| Funktionen und Scopes       | `definition scope <- parameter scope <- function body scope` | `global scope <- parameter scope <- function body scope` |
+| Defaultparameter            | `(defn f ((x:int 42) (y:int)) : int  ...)`                   | n.a.                                                     |
+| Hoisting                    | für Funktionen, pro Scope                                    | **für Funktionen, globaler Scope**                       |
+| Funktionswerte und Closures | `(def a : ((int) -> int) foo)  (a 3)`                        | n.a.                                                     |
+| Rekursive Funktionen        | `(defn bar (()) : void  (bar))`                              | `void bar() { bar(); }`                                  |
+| Native Funktion (Ausgabe)   | `(print 42)`                                                 | `print_int(42);`                                         |
 
 Für C-Fun gelten in Anlehnung an echtes C++ folgende Festlegungen; Abweichungen von
 C++ sind unten erläutert:
