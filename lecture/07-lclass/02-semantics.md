@@ -18,8 +18,9 @@ Membername wird dagegen nicht lexikalisch gesucht: Der Typechecker bestimmt anha
 des statischen Klassentyps des Receivers, welches Feld oder welche Methode gemeint
 ist. Er hält die gefundene Memberdeklaration in einem Sidetable fest und liefert den
 Feldtyp beziehungsweise den Funktionstyp der Methode. Klassentypen werden über ihre
-aufgelöste `ClassDecl` verglichen, nicht über ihre Schreibweise. Bei `(object ...)`
-prüft der Typechecker die Feldnamen und die Typen der Initialisierungsausdrücke.
+aufgelöste `ClassDecl` verglichen, nicht über ihre Schreibweise/Namen. Bei
+`(object ...)` prüft der Typechecker die Feldnamen und die Typen der
+Initialisierungsausdrücke.
 :::
 
 # Klassen: Von der Eingabe zum AST
@@ -58,8 +59,8 @@ Daraus ergibt sich nach dem Parsen dieser AST:
     |   +-- "x"
     +-- CallExpr
         +-- MemberAccessExpr
-            +-- VarExpr("p")
-            +-- "m"
+        |   +-- VarExpr("p")
+        |   +-- "m"
         +-- args
 ::::
 ::::::
@@ -149,13 +150,13 @@ wir im Nameresolver in `resolve(stmt)` als neuen Fall ein:
 
         // check for duplicate member names
         beginScope();
-        hoistFunctions(cls.methods(), scope); // try to bind method in scope, avoid duplicates
-        cls.fields().forEach(this::resolve); // try to bind field in scope, avoid duplicates
+        hoistFunctions(cls.methods(), scope); // bind method in scope, avoid duplicates
+        cls.fields().forEach(this::resolve);  // bind field in scope, avoid duplicates
         endScope();
 
         // resolve remaining method structure: params and method body
         beginScope();
-        scope.bind("this", cls); // "this" in a scope between enclosing and parameter scope
+        scope.bind("this", cls); // "this" in scope between enclosing and parameter scope
         cls.methods().forEach(this::resolve);
         endScope();
     }
@@ -303,8 +304,7 @@ public class SemaInfo {
 ::: notes
 Wir hatten bereits für `VarExpr` die Auflösung festgehalten: Welche `VarDecl` gehört
 dazu, und wie viele Schritte muss man in der Scope-Hierarchie nach oben gehen? Dazu
-hatten wir die Klasse `Resolution` definiert:
-`public record Resolution(Stmt decl, int depth) {}`.
+hatten wir die Klasse `Resolution` definiert: `Resolution(Stmt decl, int depth)`.
 
 Nun brauchen wir das auch für `ThisExpr` und `ClassType`. Ein `this` wird innerhalb
 von Methoden auf die im künstlichen `this`-Scope gebundene `ClassDecl` aufgelöst.
@@ -325,15 +325,15 @@ Insbesondere brauchen wir eine Zuordnung von (im Interpreter) verarbeiteten
 im Environment. Dies werden wir noch in [L-Class: Laufzeit](03-runtime.md) genauer
 sehen.
 
-Überblick über die Sidetables mit Stand L-Class:
+Überblick über die Sidetables in Sprachversion L-Class:
 
-| Sidetable     | Auflösung                                      | Schreiben                             | Lesen                                |
-|---------------|------------------------------------------------|---------------------------------------|--------------------------------------|
-| `varDecls`    | `VarExpr` zu `VarDecl` plus Tiefe              | NameResolverLvar                      | Typechecker, Interpreter             |
-| thisDecls     | `ThisExpr` zu `ClassDecl` plus Tiefe           | NameResolverLclass                    | Typechecker, Interpreter             |
-| `typeDecls`   | `ClassType` zu `ClassDecl` plus Tiefe          | NameResolverLclass                    | Typechecker, Interpreter             |
-| `memberDecls` | `MemberAccessExpr` zu `VarDecl` oder `FunDecl` | TypeCheckerLclass                     | TypeCheckerLclass, InterpreterLclass |
-| `classValues` | `ClassDecl` zu `ClassValue`                    | InterpreterLclass, SemaInfo (Prelude) | Interpreter                          |
+| Sidetable     | Auflösung                                      | Schreiben                                 | Lesen                                    |
+|---------------|------------------------------------------------|-------------------------------------------|------------------------------------------|
+| `varDecls`    | `VarExpr` zu `VarDecl` plus Tiefe              | `NameResolverLvar`                        | Typechecker, Interpreter                 |
+| `thisDecls`   | `ThisExpr` zu `ClassDecl` plus Tiefe           | `NameResolverLclass`                      | Typechecker, Interpreter                 |
+| `typeDecls`   | `ClassType` zu `ClassDecl` plus Tiefe          | `NameResolverLclass`                      | Typechecker, Interpreter                 |
+| `memberDecls` | `MemberAccessExpr` zu `VarDecl` oder `FunDecl` | `TypeCheckerLclass`                       | `TypeCheckerLclass`, `InterpreterLclass` |
+| `classValues` | `ClassDecl` zu `ClassValue`                    | `InterpreterLclass`, `SemaInfo` (Prelude) | Interpreter                              |
 :::
 
 # Typprüfen der Klassendeklaration
@@ -601,10 +601,10 @@ einige Stellen etwas anders handhaben als im Buch.
 (. p x)
 ```
 
-2.  Wie wird das `this` in `getX()` aufgelöst, und wie wird anschließend das Member
+1.  Wie wird das `this` in `getX()` aufgelöst, und wie wird anschließend das Member
     `x` in `(. this x)` gefunden?
-3.  Welche Deklaration bezeichnet `x` in `(. p x)`?
-4.  Welche dieser Auflösungen benötigen eine lexikalische Suchtiefe?
+2.  Welche Deklaration bezeichnet `x` in `(. p x)`?
+3.  Welche dieser Auflösungen benötigen eine lexikalische Suchtiefe?
 
 **Gleicher Name, unterschiedlicher Klassentyp**
 
