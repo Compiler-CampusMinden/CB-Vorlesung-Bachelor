@@ -123,7 +123,7 @@ einige Randbedingungen zu beachten:
             -   Parameterliste und Liste der Statements im Body werden übernommen,
             -   als Closure-Scope wird der Kindscope mit dem `this` benutzt.
     -   Übergabe von Objekten an Funktion und Rückgabe stets per **Call-by-Value**
-        (tiefe Kopie -\> Laufzeit, vgl. [L-Class: Laufzeit](03-runtime.md))
+        (rekursive Kopie -\> Laufzeit, vgl. [L-Class: Laufzeit](03-runtime.md))
     -   Klassen können verschachtelt definiert werden, beispielsweise in einem
         lokalen Scope o.ä.
 
@@ -150,8 +150,8 @@ wir im Nameresolver in `resolve(stmt)` als neuen Fall ein:
 
         // check for duplicate member names
         beginScope();
-        hoistFunctions(cls.methods(), scope); // bind method in scope, avoid duplicates
-        cls.fields().forEach(this::resolve);  // bind field in scope, avoid duplicates
+        hoistFunctions(cls.methods(), scope); // bind method in dummy scope, avoid duplicates
+        cls.fields().forEach(this::resolve);  // bind field in dummy scope, avoid duplicates
         endScope();
 
         // resolve remaining method structure: params and method body
@@ -301,6 +301,8 @@ public class SemaInfo {
 }
 ```
 
+<!-- TODO classValues -->
+
 ::: notes
 Wir hatten bereits für `VarExpr` die Auflösung festgehalten: Welche `VarDecl` gehört
 dazu, und wie viele Schritte muss man in der Scope-Hierarchie nach oben gehen? Dazu
@@ -317,6 +319,8 @@ normalerweise die `VarDecl` des Feldes oder die `FunDecl` einer Methode in einer
 Klasse sein. Der gefundene AST-Knoten reicht; eine Suchtiefe gibt es nicht, weil wir
 Member nicht lexikalisch auflösen.
 
+<!-- TODO -->
+
 Der Interpreter kann in den meisten Fällen über `varDecls`, `thisDecls` und
 `typeDecls` das korrekte Environment berechnen und dort die gewünschte Information
 abrufen oder hinterlegen. Es gibt leider einige wenige Fälle, wo dies nicht klappt.
@@ -324,6 +328,8 @@ Insbesondere brauchen wir eine Zuordnung von (im Interpreter) verarbeiteten
 `ClassDecl`-Knoten im AST zu den daraus in L-Class neu erzeugten `ClassValue`-Werten
 im Environment. Dies werden wir noch in [L-Class: Laufzeit](03-runtime.md) genauer
 sehen.
+
+<!-- TODO -->
 
 Überblick über die Sidetables in Sprachversion L-Class:
 
@@ -334,6 +340,8 @@ sehen.
 | `typeDecls`   | `ClassType` zu `ClassDecl` plus Tiefe          | `NameResolverLclass`                      | Typechecker, Interpreter                 |
 | `memberDecls` | `MemberAccessExpr` zu `VarDecl` oder `FunDecl` | `TypeCheckerLclass`                       | `TypeCheckerLclass`, `InterpreterLclass` |
 | `classValues` | `ClassDecl` zu `ClassValue`                    | `InterpreterLclass`, `SemaInfo` (Prelude) | Interpreter                              |
+
+<!-- TODO classValues -->
 :::
 
 # Typprüfen der Klassendeklaration
@@ -480,6 +488,8 @@ Die `MemberAccessExpr` ist dagegen interessanter:
     }
 ```
 
+<!-- TODO checkMethodAccess, staticClass -->
+
 ``` java
 protected Type checkMethodAccess(MemberAccessExpr mae, FunDecl method, ClassDecl staticClass) {
     return funTypeFor(method);
@@ -567,8 +577,8 @@ versuchen, einer Methode `m()` etwas zuzuweisen, in C++ etwa so `obj.m = 7;`
 -   Memberzugriff hat den Typ des Feldes oder den Funktionstyp der Methode
 
 ::: readings
-In [@Nystrom2021] kann man in Kapitel 12 "Classes" nachlesen. Wir werden allerdings
-einige Stellen etwas anders handhaben als im Buch.
+In [@Nystrom2021] kann man in Kapitel 12 "Classes" nachlesen. Wir handhaben
+allerdings einige Stellen etwas anders als im Buch.
 :::
 
 ::: outcomes
