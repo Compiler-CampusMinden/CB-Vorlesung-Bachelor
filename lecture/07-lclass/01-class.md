@@ -4,31 +4,27 @@ title: "L-Class: Überblick, Syntax und AST"
 ---
 
 ::: tldr
-TODO: anpassen
+L-Class erweitert Lispy um Klassen mit Feldern und Methoden. Eine Klasse wird mit
+`defc` definiert; ihre Felder sind `VarDecl` ohne Initialisierungsausdruck und ihre
+Methoden verwenden die bereits bekannte Form `defn`. Alle Member sind öffentlich
+zugänglich, und innerhalb einer Klasse müssen ihre Namen eindeutig sein.
 
-L-Fun erweitert Lispy um benutzerdefinierte Funktionen, Funktionsaufrufe und
-`return`. Eine Funktionsdefinition mit `defn` legt einen Namen, Parameter mit Typen,
-einen Rückgabetyp und einen Funktionskörper fest. Parameter bezeichnen lokale
-Bindungen der Funktion; Argumente sind die beim Aufruf übergebenen Ausdrücke.
-Funktionen können auch den Rückgabetyp `void` haben und am Ende ihres Körpers ohne
-Rückgabewert enden.
+Eine Variablendefinition wie `(def p : Point)` erzeugt eine neue Instanz der Klasse.
+Dabei erhält jedes Feld den für seinen Typ festgelegten Defaultwert. Mit
+`(object Point (x 10))` lässt sich ebenfalls eine Instanz erzeugen; angegebene
+Felder erhalten die Werte ihrer Initialisierungsausdrücke, fehlende Felder ihre
+Defaultwerte.
 
-Ein Funktionsaufruf ist ein Ausdruck: Sein erster Teilausdruck muss einen
-Funktionswert ergeben, die übrigen ausgewerteten Teilausdrücke liefern die
-Argumente. Deshalb können sowohl benannte Funktionen als auch zurückgegebene
-Funktionen aufgerufen werden. Bei jedem Aufruf entstehen neue lokale Bindungen für
-Parameter und Funktionskörper. Namen werden lexikalisch aufgelöst; eine Funktion
-behält für spätere Aufrufe den Bezug zu ihrem Definitionskontext. So können lokale
-Funktionen als Closures auf Werte aus einem umgebenden Aufruf zugreifen, auch
-nachdem dieser Aufruf beendet ist.
+Der Ausdruck `(. p x)` liest ein Feld. Der Ausdruck `(. p m)` liefert dagegen einen
+an `p` gebundenen Methodenwert, den `((. p m))` aufruft. Innerhalb einer Methode
+erfolgt der Zugriff auf Member ausdrücklich über `this`, etwa mit `(. this x)`; ein
+bloßes `x` wird wie bisher als lexikalischer Name behandelt.
 
-Parameter können Defaultausdrücke besitzen; fehlende Argumente werden nur für
-entsprechend belegte Parameter ersetzt. Durch Hoisting können Funktionen im
-jeweiligen Scope auch vor ihrer textuellen Definition bekannt sein, etwa bei
-wechselseitiger Rekursion. Eingebaute Funktionen wie `print()` werden in Java
-implementiert, können in Lispy aber wie andere Funktionen aufgerufen werden.
-Konkrete Syntax und AST erhalten dafür Regeln für Definition, Aufruf, Rückgabe und
-Funktionstypen.
+Die konkrete Syntax erhält Regeln für Klassendefinitionen, Memberzugriffe,
+Objekterzeugung und Klassentypen. Im AST werden dafür insbesondere `ClassDecl`,
+`ClassType`, `ObjectExpr`, `ThisExpr` und `MemberAccessExpr` ergänzt. Ein
+Methodenaufruf benötigt keinen eigenen AST-Knoten: Er kombiniert einen
+`MemberAccessExpr` mit dem bereits vorhandenen `CallExpr`.
 :::
 
 # L-Class: Definition von Klassen
@@ -765,12 +761,15 @@ Feldinitialisierung.
 
 # Wrap-up
 
-TODO: anpassen
-
--   `defn`: Funktion mit Parametern, Rückgabetyp und Body
--   `return` beendet Funktionsaufruf, liefert Wert zurück
--   Aufruf: `(f a)` [-\> `f` ist ein Ausdruck, dessen Wert eine Funktion sein muss;
-    `a` ist das übergebene Argument]{.notes}
+-   `defc` bündelt Felder und Methoden
+-   `(def p : Point)` erzeugt eine Instanz (Defaultwerte)
+-   `(object Point (x 10))` erzeugt eine Instanz und setzt angegebene Felder
+    [(übrige Felder behalten Defaultwerte)]{.notes}
+-   `(. p x)` liest ein Feld
+-   `(. p m)` liefert eine an `p` gebundene Methode
+-   `((. p m))` ruft gebundene Methode auf
+-   innerhalb der Methode bezeichnet `this` das gebundene Objekt
+-   AST kombiniert für Methodenaufrufe `MemberAccessExpr` und `CallExpr`.
 
 ::: readings
 In [@Nystrom2021] kann man in Kapitel 12 "Classes" nachlesen. Wir werden allerdings
@@ -778,80 +777,66 @@ einige Stellen etwas anders handhaben als im Buch.
 :::
 
 ::: outcomes
-TODO: anpassen
-
--   k2: Ich kann Parameter und Argumente sowie Funktionsdefinition und
-    Funktionsaufruf voneinander unterscheiden.
--   k2: Ich kann erklären, warum eine Closure auf den lexikalischen
-    Definitionskontext ihrer Funktion verweist.
--   k2: Ich kann erläutern, wie Hoisting wechselseitige Funktionsaufrufe ermöglicht.
--   k3: Ich kann Funktionsdefinitionen, Rückgaben und Aufrufe in Lispy den passenden
-    AST-Knoten zuordnen.
--   k3: Ich kann für kurze Funktionsaufrufe die Bindung von Argumenten und
-    Defaultparametern bestimmen.
--   k4: Ich kann bei einem Beispiel mit verschachtelten Funktionen zwischen
-    Aufrufreihenfolge und lexikalischer Sichtbarkeit unterscheiden.
+-   k2: Ich kann Klasse, Instanz, Feld und Methode anhand eines Lispy-Beispiels
+    voneinander unterscheiden.
+-   k2: Ich kann erklären, warum `(. p m)` einen Methodenwert liefert, während
+    `((. p m))` die Methode aufruft.
+-   k2: Ich kann erklären, warum `x` und `(. this x)` innerhalb einer Methode
+    unterschiedliche Namen beziehungsweise Member bezeichnen können.
+-   k3: Ich kann für kurze Programme die Feldwerte nach einer Defaultkonstruktion
+    oder einer `(object ...)`-Initialisierung bestimmen.
+-   k3: Ich kann Klassendefinitionen, Objekterzeugungen und Memberzugriffe den
+    vorgesehenen AST-Knoten zuordnen.
+-   k4: Ich kann an einer gegebenen Klassen- und Objekterzeugung prüfen, ob
+    Membernamen und Feldinitialisierungen die Sprachregeln von L-Class erfüllen.
 :::
 
 ::: challenges
-TODO: anpassen
-
-**Aufruf oder Definition?**
+**Ein Zeichen mehr - ein anderer Wert**
 
 Gegeben sei:
 
 ``` clojure
-(defn twice ((x:int)) : int
-    (return (+ x x)))
+(defc Counter
+    (def n : int)
+    (defn read () : int
+        (return (. this n))))
 
-(def f : ((int) -> int) twice)
-(f 3)
+(def c : Counter (object Counter (n 8)))
 ```
 
-1.  Welche Formen sind Statements, welche sind Expressions?
-2.  Skizzieren Sie die AST-Knoten für die Definition von `twice`, die Definition von
-    `f` und den Aufruf `(f 3)`.
-3.  Warum enthält `CallExpr` als *Callee* einen Ausdruck und nicht nur einen
-    Funktionsnamen?
+Ordnen Sie `(. c n)`, `(. c read)` und `((. c read))` jeweils zu: Feldwert,
+gebundener Methodenwert oder Ergebnis eines Methodenaufrufs. Welche der drei Formen
+hat/haben den Wert `8`? Skizzieren Sie für `((. c read))` die äußersten AST-Knoten.
 
-**Defaultparameter: Welche Aufrufe passen?**
-
-Betrachten Sie:
-
-``` clojure
-(defn combine ((x:int 10) (y:int)) : int
-    (return (+ x y)))
-```
-
-Beurteilen Sie `(combine 2 3)`, `(combine 2)` und `(combine)`. Ordnen Sie bei jedem
-Aufruf vorhandene Argumente von links nach rechts den Parametern zu und markieren
-Sie anschließend fehlende Werte.
-
-**Funktionswert und Closure lesen**
+**Gleichnamig, aber nicht dasselbe**
 
 Gegeben sei:
 
 ``` clojure
-(defn makeAdder ((n:int)) : ((int) -> int)
-    (defn add ((x:int)) : int
-        (return (+ n x)))
-    (return add))
+(def x : int 100)
 
-(def addFive : ((int) -> int) (makeAdder 5))
-(addFive 3)
-((makeAdder 5) 3)
+(defc Box
+    (def x : int)
+    (defn value () : int
+        (return (+ x (. this x)))))
+
+(def b : Box (object Box (x 7)))
+((. b value))
 ```
 
-1.  Welche Ausdrücke ergeben einen Integer, welche einen Funktionswert?
-2.  Woher stammen beim Aufruf von `addFive` die Werte für `n` und `x`?
-3.  Zeichnen Sie die AST-Struktur des letzten Ausdrucks: Welche `CallExpr` ist
-    *Callee* der äußeren `CallExpr`?
+Welche beiden Werte gehen in die Addition ein, und welches Ergebnis entsteht? Ändern
+Sie nur den Rückgabeausdruck so, dass ausschließlich das Feld `x` der Instanz
+zweimal addiert wird. Erklären Sie dabei den Unterschied zwischen dem bloßen Namen
+`x` und `(. this x)`.
 
-**Schleife vs. rekursive Funktion**
+**Konkrete Syntax und AST aufeinander abstimmen**
 
-Im Skript wurde gezeigt, wie man mit einer rekursiven Funktion die Funktionalität
-einer `while`-Schleife modellieren kann.
+Die AST-Regeln enthalten `ThisExpr()` und `MemberAccessExpr(Expr, String)`. Die
+konkrete Grammatik enthält dagegen als Sonderfall `'(' '.' 'this' ID ')'`.
 
-Diskutieren Sie: Welche der beiden Varianten hat welche Auswirkungen auf unsere
-Pipeline?
+Diskutieren Sie zwei Möglichkeiten: Soll `this` eine eigenständige Expression sein,
+oder darf es ausschließlich innerhalb dieses Memberzugriffs vorkommen? Welche
+konkrete Grammatikregel beziehungsweise welche Aufgabe für den AST-Builder folgt aus
+Ihrer Entscheidung? Zeigen Sie anschließend den AST für `(. this x)`.
 :::
