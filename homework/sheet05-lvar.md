@@ -123,13 +123,13 @@ erforderlich.
 ::: important
 ## Waschzettel: In (Mini-) C++ sieht es so aus ...
 
-| Zweck | L-Var (Lispy) | C-Var (Mini-C++) |
-|:-------------------------|:----------------------------------|:-----------------------|
-| Variable definieren (mit Initialisierung) | `(def x : int 10)` | `int x = 10;` |
-| Variable definieren (Defaultwert) | `(def x : int)` | `int x;` |
-| Zuweisung an Variablen | n.a. | `x = 2;` |
-| Variable lesen (Teil eines Ausdruck) | `x` | `x` |
-| Nested Scopes | `(def x : int 10) (let ((a : int 2) (x : int 3)) (+ a x))` | `int x=10; { int a=2; int x=3; a+x; }` |
+| Zweck                                     | L-Var (Lispy)                                              | C-Var (Mini-C++)                       |
+|:------------------------------------------|:-----------------------------------------------------------|:---------------------------------------|
+| Variable definieren (mit Initialisierung) | `(def x : int 10)`                                         | `int x = 10;`                          |
+| Variable definieren (Defaultwert)         | `(def x : int)`                                            | `int x;`                               |
+| Zuweisung an Variablen                    | n.a.                                                       | `x = 2;`                               |
+| Variable lesen (Teil eines Ausdruck)      | `x`                                                        | `x`                                    |
+| Nested Scopes                             | `(def x : int 10) (let ((a : int 2) (x : int 3)) (+ a x))` | `int x=10; { int a=2; int x=3; a+x; }` |
 
 Ein `let` öffnet in Lispy einen neuen lokalen Scope mit lokalen Variablen:
 
