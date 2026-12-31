@@ -444,7 +444,7 @@ protected Callable lookupMethod(InstanceValue receiver, String name, ClassDecl s
 }
 ```
 
-:::: notes
+:::::: notes
 Eine Methode wird in L-Class wie eine normale Funktion innerhalb einer Klasse
 behandelt, wir verwenden sogar die `FunDecl` dafür im AST. Im Unterschied zu
 normalen Funktionen muss eine Methode aber Zugriff auf die Felder eines Objekts (und
@@ -465,6 +465,101 @@ greifen wir automatisch in das `this`-Environment und können so auf die Felder 
 Objekts und andere Methoden der Klasse zugreifen. Die passende Suchtiefe hatten wir
 im Nameresolver über eine ähnliche Konstruktion berechnet, d.h. die Strukturen von
 Nameresolver und Interpreter müssen immer gemeinsam betrachtet werden.
+
+:::: notes
+::: tip
+## Beispiel
+
+``` clojure
+(defc Point
+    (def x : int)
+    (defn f () : int (return (. this x))))
+
+(def p : Point (object Point (x 7)))
+(def foo : (() -> int) (. p f))
+
+(def q : Point (object Point (x 42)))
+(def bar : (() -> int) (. q f))
+
+;; (foo) == ((. p f)), (bar) == ((. q f))
+(+ (foo) (bar))
+```
+
+                       +-----------------------------------------+
+                       | Global Environment                      |
+                       | Point -> ClassVal {x} {f}               |
+                       | p     -> InstanceVal P  {x = 7}         |
+                       | q     -> InstanceVal Q  {x = 42}        |
+                       | foo   -> gebundene Methode (f, P)       |
+                       | bar   -> gebundene Methode (f, Q)       |
+                       +-----------------------------------------+
+                              ^                            ^
+                              |                            |
+                Closure-Env der Methode f        Closure-Env der Methode f
+                              |                            |
+                   +---------------------+      +---------------------+
+                   | foo: This-Scope     |      | bar: This-Scope     |
+                   | this -> P           |      | this -> Q           |
+                   +---------------------+      +---------------------+
+                              ^                            ^
+                              |                            |
+                   +---------------------+      +---------------------+
+                   | Aufruf von (foo)    |      | Aufruf von (bar)    |
+                   | Param Scope         |      | Param Scope         |
+                   | (keine Parameter)   |      | (keine Parameter)   |
+                   +---------------------+      +---------------------+
+                              ^                            ^
+                              |                            |
+                   +---------------------+      +---------------------+
+                   | Body Scope von f    |      | Body Scope von f    |
+                   | (. this x) -> 7     |      | (. this x) -> 42    |
+                   +---------------------+      +---------------------+
+
+                                  (+ 7 42) -> 49
+
+Die Klasse `Point` hat das Feld `x` und die Methode `f()`.
+
+Bei der Erzeugung von `p` wird die Feldliste kopiert und in `p` das `x` mit dem Wert
+`7` initialisiert. Analog für `q`, hier bekommt das lokale `x` den Wert `42`.
+
+Die Objekte brauchen aber keine Kopie der Methoden! Es reicht, wenn sie ihre Klasse
+kennen. Für den Methodenzugriff `(. p f)` schaut man in der Klasse von `p`, also
+`Point`, nach und sucht dort nach der Methode `f()`. Wir kennen seit L-Fun die
+Interpretation von Funktionen - und Methoden sind zunächst nichts anderes als
+einfache Funktionen. D.h. wir können die gefundene Methode dann im Wesentlichen so
+interpretieren, wie wir es in L-Fun gewohnt sind.
+
+Damit dabei aber der Zugriff auf `this` im Methodenkörper klappt, müssen wir zur
+Laufzeit wissen, was `this` bedeutet: Es bezieht sich ja auf unser Objekt `p` bei
+`(. p f)` bzw. auf das Objekt `q` bei `(. q f)` ...
+
+Dazu wird nach dem Finden der Methode in der Klasse `Point` ein Kind-Scope von ihrem
+Closure-Scope angelegt. Darin wird der Name `this` an das jeweilige aufrufende
+Objekt gebunden. Diesen Kind-Scope nutzt man nun, um eine **neue** Funktion zu
+definieren: Parameterliste und Liste der Statements im Body werden übernommen, als
+Closure-Scope wird der Kind-Scope mit dem `this` benutzt. Diese Funktion liefert man
+zurück und lässt dann die Maschinerie aus L-Fun ihren Job tun.
+
+`(. p f)` erzeugt also eine Funktion, deren Closure-Scope ein `this` enthält,
+welches auf `p` gebunden ist. Analog ist `(. q f)` eine **andere** Funktion, deren
+Closure-Scope ein `this` enthält, welches auf `q` gebunden ist. Beide Funktionen
+nennen wir deshalb "gebundene Methoden", und sie haben die gleiche Parameter- und
+Statement-Listen der ursprünglichen Methode (als Kopie).
+
+Wenn bei der Ausführung der gebundenen Methoden als normale Funktion das
+`(. this x)` auftaucht, wird zunächst lokal im Body-Scope, dann im Parameter-Scope
+und schließlich im neuen Scope darüber (dem `this`-Scope) nach `this` gesucht und
+dort gefunden. Damit hat man das jeweilige aufrufende Objekt, und kann dort in
+diesem Objekt das Feld `x` nachschlagen.
+
+Damit kann man die gebundenen Methoden nahezu beliebig in Lispy herumreichen und zu
+einer späteren Zeit aufrufen. (**In C++ geht das leider nicht.**) Beispielsweise
+wurden oben zwei Variablen `foo` und `bar` definiert und als Werte wurden die
+gebundenen Methoden zugewiesen. Damit kann man beide Variablen aufrufen und hat in
+der Wirkung bei `(foo)` den Methodenzugriff `(. p f)` und bei `(bar)` den
+Methodenaufruf von `((. q f))`.
+:::
+::::
 
 ::: tip
 ## "self" in Python
@@ -488,7 +583,7 @@ Funktion gehen dann alle Verweise auf `this` in das `this`-Environment und finde
 dort das gebundene Objekt - die Funktion greift über diesen Weg auf die Felder des
 Objekts zu ...
 :::
-::::
+::::::
 
 # Call-by-Value Semantik
 

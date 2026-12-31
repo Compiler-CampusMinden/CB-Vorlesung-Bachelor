@@ -119,6 +119,22 @@ Dazu muss dort ein `x` initialisiert werden, was einen `Point` braucht ...
 
 Deshalb verbieten wir das in unserer Sprache. Der Typchecker muss das später prüfen
 (dafür sparen wir uns das Hantieren mit der Rekursion).
+
+**Hinweis**: Damit haben wir nur unmittelbare Rekursion abgedeckt. Eine Rekursion
+über gegenseitige Referenz wie in
+
+``` clojure
+(defc A
+    (def x : B))
+
+(defc B
+    (def x : A))
+```
+
+ist mit diesem Beispiel aber nicht abgedeckt. Da wir in Lispy aber für Klassen weder
+Forwärtsdeklaration noch Hoisting einbauen, kann dieser Fall in der Praxis nicht
+vorkommen: Wenn die Definition von Klasse `A` verarbeitet/geprüft wird, ist `B` noch
+nicht bekannt ...
 :::
 ::::
 
@@ -141,7 +157,7 @@ Klasse angegebenen Felder und kennt die in der Klasse definierten Methoden.
 ((. p m))           ;; Aufruf der Methode m()
 ```
 
-:::::: notes
+::::::: notes
 ## Konstruktor: Defaultkonstruktor vom System (Interpreter)
 
 Unsere Beispielklasse `Point` hat ein Feld `x` sowie eine Methode `m()`. Um eine
@@ -152,20 +168,47 @@ Defaultkonstruktor** aufgerufen - dieser wird **automatisch** von unserem
 zum Typ passenden Defaultwert.
 
 ::: tip
-So ähnlich funktioniert das im echten C++ auch:
+### So ähnlich funktioniert das im echten C++ auch
 
 ``` cpp
 Point p;
 ```
 
-Dabei wird der Defaultkonstruktor für `Point` aufgerufen. Wenn `Point` selbst keinen
-parameterlosen Konstruktor definiert, initialisiert C++ alle Felder. Bei
-Klassentypen geschieht das über den Aufruf des Defaultkonstruktors der jeweiligen
-Klasse, bei einfachen Typen ist der Wert für das Feld nicht spezifiziert.
+Dabei wird der parameterlose Konstruktor für `Point` verwendet. Wenn in `Point` kein
+solcher Konstruktor definiert wurde, wird C++ einen impliziten Defaultkonstruktor
+verwenden. Dabei werden Felder mit Klassentypen durch den Aufruf ihres
+parameterlosen Konstruktors initialisiert; für einfache Felder wie `int x` gibt es
+in C++ keinen definierten Defaultwert, d.h. diese erhalten dadurch bei dieser Form
+der Deklaration jedoch nicht automatisch den Wert 0.
+
+Lispy legt dagegen für **jeden** Feldtyp einen definierten Defaultwert fest.
 
 Es gibt in C++ noch viele weitere Formen, Konstruktoren zu definieren und
 aufzurufen. Zur Vereinfachung lassen wir es in Mini-C++ bei dieser einfachen
 Variante.
+:::
+
+::: tip
+### Defaultwert bei Funktionstypen
+
+Da Felder Funktionstypen haben dürfen, kann `(def p : Point)` auch ein Funktionsfeld
+ohne explizite Initialisierung erzeugen. Welchen Wert bekommt es?
+
+In L-Fun hatten wir definiert:
+
+``` java
+// InterpreterLfun
+@Override
+protected Value defaultFor(Type t) {
+    if (t == BuiltinType.VOID) return UnitVal.UNIT;
+    if (t instanceof FunType ft) return (NativeFunVal) _ -> defaultFor(ft.type());
+    return super.defaultFor(t);
+}
+```
+
+Felder mit Funktionstypen bekommen also eine als Lambda-Ausdruck formulierte native
+Funktion, die alle Parameter "schluckt", nichts tut und den Defaultwert für den
+Rückgabetyp zurückliefert.
 :::
 
 ::: important
@@ -178,9 +221,9 @@ Defaultwerten). Für andere Initialisierungen haben wir in Lispy die
 
 In C++ gibt es zwar ein `new`, und das ruft auch den jeweiligen Konstruktor auf.
 Aber es macht noch **mehr**: Es reserviert Speicher auf dem Heap (normalerweise
-leben die Objekte/Variablen auf dem Stack) und legt das neue Objekt dort an. Es
-kommt dann ein **Pointer** auf das Objekt zurück ... Wer von Java kommt: `new` ist
-hier ein "*falscher Freund*"!
+leben die Objekte/Variablen wie `Point p;` auf dem Stack) und legt das neue Objekt
+dort an. Es kommt dann ein **Pointer** auf das Objekt zurück ... Wer von Java kommt:
+`new` ist hier ein "*falscher Freund*"!
 :::
 
 ## Zugriff auf Felder und Methoden
@@ -207,7 +250,7 @@ einmal pro Klasse existieren müssen.
 In (Mini-) C++ wären das `p.x` bzw. `p.m()` (Feldzugriff bzw. Methodenaufruf).
 `(. p m)` lässt sich nicht direkt nachbauen.
 :::
-::::::
+:::::::
 
 # L-Class: Zugriff auf Member in Methoden und äußere Namen
 
@@ -235,13 +278,18 @@ Deshalb werden **Member nicht lexikalisch** aufgelöst.
 Für den Zugriff auf Member **innerhalb** von Methoden gibt es das Keyword `this`.
 Damit wird das **eigene Objekt** referenziert, d.h. zum Zugriff auf ein Feld `x`
 braucht man entsprechend `(. this x)`. Das funktioniert analog auch mit Methoden.
+Der Name `this` wird im Methodenkörper als besondere Bindung bereitgestellt. Welches
+Member `(. this x)` bezeichnet, wird dagegen über den Typ beziehungsweise die Klasse
+des Objekts bestimmt - nicht durch die gewöhnliche lexikalische Suche nach einer
+Variablen namens `x`.
+
 Den Zugriff über das spezielle Keyword `this` nennt man auch "qualifiziert".
 
 Nicht qualifizierte Namen, etwa das `y` in der Methode `sum()`, wird normal
 lexikalisch aufgelöst. Hier wird also **nicht** das Feld `y` gefunden, sondern nach
 einem Namen `y` im umgebenden Scope gesucht.
 
-Die Verwendung von `this` außerhalb von Methodenkörpern macht keinen Sinn und muss
+Die Verwendung von `this` außerhalb von Methoden-Scopes macht keinen Sinn und muss
 vom Typechecker geprüft werden.
 
 ::: tip
@@ -294,9 +342,8 @@ Hier kommt die `(object ...)`-Form ins Spiel.
 (def p : Point (object Point (x 10) (y 2)))
 ((. p sum))
 
-(+
-    (. (object Point (y 2))   y)
-    (. (object Point (x 10))  y))
+(+  (. (object Point (y 2))   y)
+    (. (object Point (x 10))  y))       ;; 2
 ```
 
 ::: notes
@@ -326,13 +373,9 @@ seinen eigenen Zustand verwalten kann (Klassen-Felder kennen Lispy und Mini-C++
 nicht).
 
 Die Methoden braucht man aber nicht pro Objekt kopieren, es reicht, wenn diese
-einmal pro Klasse vorhanden sind. Beim Aufruf wird eine "bound method" (gebundene
-Methode) erzeugt: Dazu legt man unterhalb des Closure-Scope der Methode einen neuen
-Scope an und bindet dort `this` an das Objekt. Dann definiert man eine neue Funktion
-mit Parameterliste und Body der ursprünglichen Methode und als Closure-Scope den
-eben erzeugten `this`-Scope und liefert diese zurück ... Bei der Ausführung dieser
-gebundenen Methode wird dann jeder Zugriff auf `this` in der Funktion auf das Objekt
-umgelenkt.
+einmal pro Klasse vorhanden sind. Beim Methodenzugriff `(. p f)` wird eine "bound
+method" (gebundene Methode) erzeugt: Ein Methodenzugriff liefert einen
+Funktionswert, der das empfangende Objekt als `this` festhält.
 :::
 
 ::::: columns
@@ -389,47 +432,36 @@ umgelenkt.
 :::::
 
 ::: notes
-Die Klasse `P` hat das Feld `x` und die Methode `f()`.
+Die Klasse `Point` hat das Feld `x` und die Methode `f()`.
 
 Bei der Erzeugung von `p` wird die Feldliste kopiert und in `p` das `x` mit dem Wert
 `7` initialisiert. Analog für `q`, hier bekommt das lokale `x` den Wert `42`.
 
 Die Objekte brauchen aber keine Kopie der Methoden! Es reicht, wenn sie ihre Klasse
 kennen. Für den Methodenzugriff `(. p f)` schaut man in der Klasse von `p`, also
-`P`, nach und sucht dort nach der Methode `f()`. Wir kennen seit L-Fun die
+`Point`, nach und sucht dort nach der Methode `f()`. Wir kennen seit L-Fun die
 Interpretation von Funktionen - und Methoden sind zunächst nichts anderes als
-einfache Funktionen. D.h. wir können die gefundene Methode dann im wesentlichen so
+einfache Funktionen. D.h. wir können die gefundene Methode dann im Wesentlichen so
 interpretieren, wie wir es in L-Fun gewohnt sind.
 
 Damit dabei aber der Zugriff auf `this` im Methodenkörper klappt, müssen wir zur
 Laufzeit wissen, was `this` bedeutet: Es bezieht sich ja auf unser Objekt `p` bei
-`(. p f)` bzw. auf das Objekt `q` bei \`(. q f) ...
+`(. p f)` bzw. auf das Objekt `q` bei `(. q f)` ...
 
-Dazu wird nach dem Finden der Methode in der Klasse `P` ein Kind-Scope von ihrem
-Closure-Scope angelegt. Darin wird der Name `this` an das jeweilige aufrufende
-Objekt gebunden. Diesen Kind-Scope nutzt man nun, um eine **neue** Funktion zu
-definieren: Parameterliste und Liste der Statements im Body werden übernommen, als
-Closure-Scope wird der Kind-Scope mit dem `this` benutzt. Diese Funktion liefert man
-zurück und lässt dann die Maschinerie aus L-Fun ihren Job tun.
+Dazu wird nach dem Finden der Methode in der Klasse `Point` ein Funktionswert
+erzeugt, der das empfangende Objekt als `this` festhält und diese neue Funktion als
+"gebundene Methode" zurückgeliefert.
 
-`(. p f)` erzeugt also eine Funktion, deren Closure-Scope ein `this` enthält,
-welches auf `p` gebunden ist. Analog ist `(. q f)` eine **andere** Funktion, deren
-Closure-Scope ein `this` enthält, welches auf `q` gebunden ist. Beide Funktionen
-nennen wir deshalb "gebundene Methoden", und sie haben die gleiche Parameter- und
-Statement-Listen der ursprünglichen Methode (als Kopie).
-
-Wenn bei der Ausführung der gebundenen Methoden als normale Funktion das
-`(. this x)` auftaucht, wird zunächst lokal im Body-Scope, dann im Parameter-Scope
-und schließlich im neuen Scope darüber (dem `this`-Scope) nach `this` gesucht und
-dort gefunden. Damit hat man das jeweilige aufrufende Objekt, und kann dort in
-diesem Objekt das Feld `x` nachschlagen.
+Wenn bei der Ausführung der gebundenen Methoden das `(. this x)` auftaucht, wird es
+lexikalisch aufgelöst. Damit hat man das jeweilige aufrufende Objekt, und kann dort
+in diesem Objekt das Feld `x` nachschlagen.
 
 Damit kann man die gebundenen Methoden nahezu beliebig in Lispy herumreichen und zu
-einer späteren Zeit aufrufen. (**In C++ geht das leider nicht.**) Beispielsweise
-wurden oben zwei Variablen `foo` und `bar` definiert und als Werte wurden die
-gebundenen Methoden zugewiesen. Damit kann man beide Variablen aufrufen und hat in
-der Wirkung den bei `(foo)` den Methodenaufruf `(. p f)`und bei `(bar)` den Aufruf
-von `(. q f)`.
+einer späteren Zeit aufrufen. (**In C++ geht das leider nicht so einfach.**)
+Beispielsweise wurden oben zwei Variablen `foo` und `bar` definiert und als Werte
+wurden die gebundenen Methoden zugewiesen. Damit kann man beide Variablen aufrufen
+und hat in der Wirkung bei `(foo)` den Methodenzugriff `(. p f)` und bei `(bar)` den
+Methodenaufruf von `((. q f))`.
 :::
 
 # L-Class: Kombination von Funktionen und Klassen
@@ -487,7 +519,7 @@ ergibt. Genau das ist `(. p f)`! Wir greifen über `(. ...)` auf das Member `f` 
 liefern die damit erzeugte neue Funktion ("gebundene Methode") zurück. Diese neue
 Funktion ist `(. p f)`, also eine parameterlose Funktion, die beim Aufruf eine
 parameterlose Funktion erzeugt (nämlich die in `x` für das Objekt `p` gespeicherte
-Funktion zurückliefert), deren Ergebnis wiederum ein Intergerwert ist.
+Funktion zurückliefert), deren Ergebnis wiederum ein Integerwert ist.
 :::
 
 # L-Class: Konkrete Syntax
@@ -567,6 +599,19 @@ Initialisierungsausdruck.
 Methoden sind in Lispy und Mini-C++ syntaktisch zunächst nur Funktionen, die in
 einer Klasse definiert werden.
 
+Klassendefinitionen sind Statements (`sform`) und können damit überall auftreten, wo
+`sform` erlaubt ist. Beispielsweise in einer Funktion:
+
+``` clojure
+(defn makeValue () : int
+    (defc Local
+        (def value : int))
+    (def p : Local (object Local (value 23)))
+    (return (. p value)))
+
+(makeValue)
+```
+
 ## Klassentyp
 
 Der Name einer Klasse bildet einen neuen Typ, d.h. der Name einer Klasse darf an
@@ -641,7 +686,7 @@ Lclass = [Stmt]
 ```
 :::
 
-::: notes
+:::: notes
 ## Klassendefinition
 
 Für die Klassendefinition erzeugen wir uns ein `ClassDecl`-Statement. Dieses kennt
@@ -655,7 +700,7 @@ Die Methoden bilden wir im AST als Liste von Funktionen ab.
 
 ## Klassentyp
 
-Der Name einer Klasse bildet einen neuen Typ. Der Parser "weiss", wo in der Eingabe
+Der Name einer Klasse bildet einen neuen Typ. Der Parser "weiß", wo in der Eingabe
 ein Typ erwartet wird. Wenn dies ein Name (`ID`) ist, kann der Parser jetzt den
 `ClassType`-Knoten im AST einbauen und den Namen festhalten. Für die bisher
 verwendeten eingebauten Typen wie `int` ändert sich dadurch nichts.
@@ -674,14 +719,41 @@ Damit können wir auf Felder zugreifen: `(. p x)` ist
 Der Zugriff auf Methoden ist prinzipiell damit ebenfalls abgebildet. Bei der
 Auswertung der `MemberAccessExpr` kommt dann etwas zurück, was **aufgerufen** werden
 kann. In der Regel hat deshalb man für einen Aufruf einer parameterlosen Methode wie
-`((. p f))` den Knoten `CallExpr(MemberAccessExpr(VarExpr("p"), "f"), ())` im AST.
+`((. p f))` den Knoten `CallExpr(MemberAccessExpr(VarExpr("p"), "f"), [])` im AST.
+
+::: tip
+### Anmerkung zu "this": konkrete vs. abstrakte Syntax
+
+In der konkreten Syntax haben wir formuliert `eform ::= '(' '.' 'this' ID ')'`.
+Damit darf syntaktisch ein `this` nur innerhalb einer Dot-Expression vorkommen.
+
+Im AST heben wir mit `Expr = ThisExpr()` das `this` auf die Ebene einer
+eigenständigen Expression, die auch außerhalb einer Dot-Expression (im AST als
+`MemberAccessExpr`) vorkommen *könnte*.
+
+Dieser scheinbare Widerspruch birgt aber Vorteile.
+
+Prinzipiell könnten wir auch in der konkreten Syntax `this` als eigenständige
+Expression formulieren. Dann müssten wir später noch stärker prüfen, wo überall
+`this` verwendet wurde - es ist ja nur im Methoden-Scope erlaubt und macht auch nur
+in Dot-Expressions Sinn. Durch die Einschränkung `eform ::= '(' '.' 'this' ID ')'`
+haben wir bereits im Parser geprüft, dass es `this` zumindest nur in einer
+Dot-Expression vorkommt - alles andere würde der Parser zurückweisen. Die Verwendung
+im Methoden-Scope ist über Syntax-Regeln nur schlecht zu beschreiben, weshalb wir
+diese Prüfung dem Typechecker überlassen.
+
+Damit kann nach dem Parser die scheinbar freie `ThisExpr` eben nicht überall
+auftauchen, wo `Expr` erlaubt ist, sondern praktisch nur als Receiver in einer
+`MemberAccessExpr`. Damit ersparen wir uns "Verrenkungen" bei der Definition von
+`MemberAccessExpr` und können als Receiver einfach `Expr` setzen.
+:::
 
 ## Objektinitialisierung
 
 Für die `(object ...)`-Form definieren wir die neue `ObjectExpr`. Diese speichert
 den angegebenen Klassentyp sowie eine Liste mit Name-/Ausdruck-Paaren für die
 Feldinitialisierung.
-:::
+::::
 
 # L-Class: Erweiterung der Pipeline für L-Class
 
